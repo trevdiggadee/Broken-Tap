@@ -1,0 +1,638 @@
+/*
+ * UI CONTROLLER — menu, gameplay, modals and results screens.
+ * Game rules live in game.js / scoring.js / turns.js; this file only reads state and draws it.
+ */
+(function (g) {
+  'use strict';
+  const NTE = (g.NTE = g.NTE || {});
+  const CFG = NTE.CONFIG;
+  const Game = NTE.Game;
+  const Turns = NTE.Turns;
+  const Validate = NTE.Validate;
+  const SETUP_KEY = CFG.STORAGE_KEYS.setup;
+
+  const $ = function (sel, root) { return (root || document).querySelector(sel); };
+  const $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  const reducedMotion = function () { return g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+
+  // =====================================================================
+  //  MENU SETUP STATE (saved separately so names survive a refresh)
+  // =====================================================================
+  function defaultSetup() {
+    return { generationId: 'genx', players: ['', ''], roundsChoice: CFG.DEFAULT_ROUNDS, customRounds: '' };
+  }
+
+  function loadSetup() {
+    const base = defaultSetup();
+    const s = NTE.Storage.load(SETUP_KEY);
+    if (!s || typeof s !== 'object') return base;
+    if (NTE.getGeneration(s.generationId)) base.generationId = s.generationId;
+    if (Array.isArray(s.players) && s.players.length >= CFG.MIN_PLAYERS && s.players.length <= CFG.MAX_PLAYERS) {
+      base.players = s.players.map(function (n) { return String(n == null ? '' : n).slice(0, CFG.MAX_NAME_LENGTH + 10); });
+    }
+    if (s.roundsChoice === 'custom' || CFG.ROUND_PRESETS.indexOf(s.roundsChoice) !== -1) base.roundsChoice = s.roundsChoice;
+    if (typeof s.customRounds === 'string') base.customRounds = s.customRounds.replace(/\D/g, '').slice(0, 2);
+    return base;
+  }
+
+  let setup = loadSetup();
+  function saveSetup() { NTE.Storage.save(SETUP_KEY, setup); }
+
+  // =====================================================================
+  //  SCREENS & MODALS
+  // =====================================================================
+  function showScreen(name) {
+    ['menu', 'game', 'results'].forEach(function (n) { $('#screen-' + n).hidden = n !== name; });
+    document.body.setAttribute('data-screen', name);
+    NTE.Sound.stopAll();
+    g.scrollTo(0, 0);
+  }
+
+  const modalStack = [];
+  let confirmResolver = null;
+
+  function focusables(root) {
+    return $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', root)
+      .filter(function (el) { return !el.disabled && !el.hidden && el.offsetParent !== null; });
+  }
+
+  function openModal(id, focusSelector) {
+    const m = $('#' + id);
+    if (!m || !m.hidden) return;
+    m.hidden = false;
+    modalStack.push({ id: id, opener: document.activeElement });
+    document.body.classList.add('modal-open');
+    const target = (focusSelector && $(focusSelector, m)) || $('[data-autofocus]', m) || focusables(m)[0];
+    if (target) target.focus();
+  }
+
+  function closeModal(id) {
+    const m = $('#' + id);
+    if (!m || m.hidden) return;
+    m.hidden = true;
+    const idx = modalStack.map(function (e) { return e.id; }).lastIndexOf(id);
+    const entry = idx >= 0 ? modalStack.splice(idx, 1)[0] : null;
+    if (!modalStack.length) document.body.classList.remove('modal-open');
+    if (entry && entry.opener && document.contains(entry.opener) && typeof entry.opener.focus === 'function') {
+      try { entry.opener.focus(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function dismissTop() {
+    const top = modalStack[modalStack.length - 1];
+    if (!top) return;
+    const m = $('#' + top.id);
+    if (!m || m.dataset.dismiss !== 'true') return;
+    if (top.id === 'modal-confirm') settleConfirm(false); else closeModal(top.id);
+  }
+
+  /** Themed yes/no confirmation. Resolves true only when the player taps the confirm button. */
+  function confirmDialog(opts) {
+    return new Promise(function (resolve) {
+      if (confirmResolver) { const prev = confirmResolver; confirmResolver = null; prev(false); }
+      confirmResolver = resolve;
+      $('#confirm-title').textContent = opts.title;
+      $('#confirm-message').textContent = opts.message;
+      const yes = $('#btn-confirm-yes');
+      yes.textContent = opts.yes;
+      yes.className = 'btn ' + (opts.danger === false ? 'btn-primary' : 'btn-danger');
+      $('#btn-confirm-no').textContent = opts.no || 'Cancel';
+      closeModal('modal-confirm');
+      openModal('modal-confirm', '#btn-confirm-no');
+    });
+  }
+
+  function settleConfirm(value) {
+    if (!confirmResolver) return;
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    closeModal('modal-confirm');
+    resolve(value);
+  }
+
+  function bindModalGlobals() {
+    document.addEventListener('keydown', function (e) {
+      if (!modalStack.length) return;
+      if (e.key === 'Escape') { e.preventDefault(); dismissTop(); return; }
+      if (e.key === 'Tab') {                       // keep focus inside the top-most modal
+        const m = $('#' + modalStack[modalStack.length - 1].id);
+        const f = focusables(m);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        else if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      }
+    });
+    $$('.modal').forEach(function (m) {
+      m.addEventListener('click', function (e) {   // tap on the dark backdrop
+        if (e.target === m && m.dataset.dismiss === 'true') {
+          if (m.id === 'modal-confirm') settleConfirm(false); else closeModal(m.id);
+        }
+      });
+    });
+    $('#btn-confirm-yes').addEventListener('click', function () { settleConfirm(true); });
+    $('#btn-confirm-no').addEventListener('click', function () { settleConfirm(false); });
+  }
+
+  // =====================================================================
+  //  MENU SCREEN
+  // =====================================================================
+  function showMenu() {
+    NTE.Themes.apply(NTE.getGeneration(setup.generationId));
+    renderGenerations();
+    renderPlayers();
+    renderRounds();
+    clearErrors();
+    showScreen('menu');
+  }
+
+  function clearErrors() {
+    ['#player-error', '#rounds-error', '#form-error'].forEach(function (s) { const el = $(s); el.hidden = true; el.textContent = ''; });
+    $$('.player-row').forEach(function (row) { setRowError(row, null); });
+  }
+
+  function showError(sel, msg) {
+    const el = $(sel);
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  // ----- generations -----
+  function renderGenerations() {
+    const grid = $('#gen-grid');
+    grid.textContent = '';
+    NTE.GENERATIONS.forEach(function (gen) {
+      const selected = gen.id === setup.generationId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gen-card' + (selected ? ' selected' : '');
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(selected));
+      btn.dataset.gen = gen.id;
+      const emoji = document.createElement('span'); emoji.className = 'gen-emoji'; emoji.setAttribute('aria-hidden', 'true'); emoji.textContent = gen.emoji;
+      const name = document.createElement('span'); name.className = 'gen-name'; name.textContent = gen.name;
+      const years = document.createElement('span'); years.className = 'gen-years'; years.textContent = gen.years;
+      const tag = document.createElement('span'); tag.className = 'gen-tag'; tag.textContent = gen.tagline;
+      btn.append(emoji, name, years, tag);
+      btn.addEventListener('click', function () {
+        setup.generationId = gen.id;
+        saveSetup();
+        NTE.Themes.apply(gen);
+        $$('.gen-card', grid).forEach(function (c) {
+          const on = c.dataset.gen === gen.id;
+          c.classList.toggle('selected', on);
+          c.setAttribute('aria-checked', String(on));
+        });
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  // ----- players -----
+  function setRowError(row, msg) {
+    const input = $('input', row);
+    const err = $('.field-error', row);
+    input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    row.classList.toggle('invalid', !!msg);
+    err.textContent = msg || '';
+    err.hidden = !msg;
+  }
+
+  function renderPlayers() {
+    const list = $('#player-list');
+    list.textContent = '';
+    setup.players.forEach(function (name, i) {
+      const li = document.createElement('li');
+      li.className = 'player-row';
+      const badge = document.createElement('span'); badge.className = 'player-badge'; badge.textContent = String(i + 1); badge.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input');
+      input.type = 'text'; input.className = 'input'; input.value = name;
+      input.maxLength = CFG.MAX_NAME_LENGTH + 4;     // validation reports the exact limit
+      input.placeholder = 'Player ' + (i + 1);
+      input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocapitalize', 'words');
+      input.addEventListener('input', function () {
+        setup.players[i] = input.value;
+        saveSetup();
+        if (li.classList.contains('invalid')) setRowError(li, null);
+        showError('#player-error', '');
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'icon-btn';
+      remove.setAttribute('aria-label', 'Remove player ' + (i + 1));
+      remove.textContent = '✕';
+      remove.disabled = setup.players.length <= CFG.MIN_PLAYERS;
+      remove.addEventListener('click', function () {
+        if (setup.players.length <= CFG.MIN_PLAYERS) return;
+        setup.players.splice(i, 1);
+        saveSetup();
+        renderPlayers();
+        renderRoundsSummary();
+      });
+      const err = document.createElement('p'); err.className = 'field-error'; err.hidden = true; err.setAttribute('role', 'alert');
+      li.append(badge, input, remove, err);
+      list.appendChild(li);
+    });
+    $('#btn-add-player').disabled = setup.players.length >= CFG.MAX_PLAYERS;
+    renderRoundsSummary();
+  }
+
+  function addPlayer() {
+    if (setup.players.length >= CFG.MAX_PLAYERS) return;
+    setup.players.push('');
+    saveSetup();
+    renderPlayers();
+    const inputs = $$('.player-row input');
+    inputs[inputs.length - 1].focus();
+  }
+
+  // ----- rounds -----
+  function renderRounds() {
+    const chips = $('#round-chips');
+    chips.textContent = '';
+    CFG.ROUND_PRESETS.concat(['custom']).forEach(function (value) {
+      const on = setup.roundsChoice === value;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (on ? ' selected' : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(on));
+      b.textContent = value === 'custom' ? 'Custom' : String(value);
+      b.addEventListener('click', function () {
+        setup.roundsChoice = value;
+        saveSetup();
+        renderRounds();
+        if (value === 'custom') $('#custom-rounds').focus();
+      });
+      chips.appendChild(b);
+    });
+    const custom = setup.roundsChoice === 'custom';
+    $('#custom-rounds-wrap').hidden = !custom;
+    $('#custom-rounds').value = setup.customRounds;
+    showError('#rounds-error', '');
+    renderRoundsSummary();
+  }
+
+  function selectedRounds() {
+    return setup.roundsChoice === 'custom' ? Validate.rounds(setup.customRounds) : { ok: true, value: setup.roundsChoice, error: null };
+  }
+
+  function renderRoundsSummary() {
+    const r = selectedRounds();
+    const el = $('#rounds-summary');
+    if (!r.ok) { el.textContent = ''; return; }
+    const n = setup.players.length;
+    el.textContent = r.value + ' round' + (r.value === 1 ? '' : 's') + ' × ' + n + ' players = ' + (r.value * n) + ' turns';
+  }
+
+  // ----- start -----
+  function onStart(e) {
+    e.preventDefault();
+    clearErrors();
+    const pv = Validate.playerNames(setup.players);
+    const rv = selectedRounds();
+    let firstBad = null;
+
+    $$('.player-row').forEach(function (row, i) {
+      setRowError(row, pv.errors[i]);
+      if (pv.errors[i] && !firstBad) firstBad = $('input', row);
+    });
+    if (pv.countError) showError('#player-error', pv.countError);
+    if (!rv.ok) { showError('#rounds-error', rv.error); if (!firstBad) firstBad = $('#custom-rounds'); }
+
+    if (!pv.ok || !rv.ok) {
+      if (firstBad) firstBad.focus();
+      return;
+    }
+
+    try {
+      Game.create({ generationId: setup.generationId, players: pv.clean, rounds: rv.value });
+    } catch (err) {
+      showError('#form-error', err.message || 'Could not start the game');
+      return;
+    }
+    setup.players = pv.clean.slice();
+    saveSetup();
+    renderGame();
+    showScreen('game');
+  }
+
+  async function resetAllData() {
+    const yes = await confirmDialog({
+      title: 'Reset everything?',
+      message: 'This deletes the saved game, player names and settings on this device.',
+      yes: 'YES, RESET'
+    });
+    if (!yes) return;
+    closeModal('modal-menu');
+    closeModal('modal-result');
+    Game.clear();
+    NTE.Storage.remove(SETUP_KEY);
+    setup = defaultSetup();
+    showMenu();
+  }
+
+  // =====================================================================
+  //  GAMEPLAY SCREEN
+  // =====================================================================
+  function renderGame() {
+    const s = Game.get();
+    if (!s) { showMenu(); return; }
+    const gen = NTE.getGeneration(s.generationId);
+    const player = Turns.currentPlayer(s);
+
+    NTE.Themes.apply(gen);
+    NTE.Themes.renderArt(gen, $('#era-art'));
+
+    $('#era-label').textContent = (gen.name + ' · ' + gen.years).toUpperCase();
+    const turn = $('#turn-name');
+    turn.textContent = (player.name + "'s turn").toUpperCase();
+    turn.classList.toggle('long', turn.textContent.length > 16);
+    turn.classList.remove('pop'); void turn.offsetWidth; turn.classList.add('pop');   // restart the little entrance animation
+    $('#round-label').textContent = 'ROUND ' + Turns.round(s) + ' / ' + s.rounds;
+    $('#score-label').textContent = 'SCORE ' + player.score;
+
+    NTE.Sound.setSources(Game.soundSources());
+    $$('.sound-btn').forEach(function (b, i) { paintSound(i, false); });
+
+    $('#btn-correct').disabled = s.phase !== 'turn';
+    $('#btn-hint').disabled = s.phase !== 'turn';
+    $('#btn-pass').disabled = s.phase !== 'turn';
+
+    if (s.phase === 'result') showResultModal(); else closeModal('modal-result');
+  }
+
+  // ----- sounds -----
+  function paintSound(i, playing) {
+    const btn = $('.sound-btn[data-sound="' + i + '"]');
+    if (!btn) return;
+    btn.classList.remove('playing');
+    if (playing) { void btn.offsetWidth; btn.classList.add('playing'); }   // reflow restarts the progress bar
+    btn.setAttribute('aria-pressed', String(playing));
+    $('.sound-state', btn).textContent = playing ? 'PLAYING… TAP TO RESTART' : 'TAP TO PLAY';
+  }
+
+  function bindSoundButtons() {
+    $$('.sound-btn').forEach(function (btn) {
+      btn.style.setProperty('--dur', CFG.SOUND_DURATION_MS + 'ms');
+      btn.addEventListener('click', function () {
+        const s = Game.get();
+        if (!s || s.phase !== 'turn') return;
+        NTE.Sound.play(parseInt(btn.dataset.sound, 10));
+      });
+    });
+    NTE.Sound.onChange(paintSound);
+  }
+
+  // ----- hint -----
+  function openHint() {
+    const info = Game.useHint();
+    if (!info) return;
+    const player = Turns.currentPlayer(Game.get());
+    $('#hint-text').textContent = info.hint || 'No hint written for this one yet.';
+    $('#hint-meta').textContent = player.name + ' has used ' + info.hintsUsed + ' hint' + (info.hintsUsed === 1 ? '' : 's') + ' this game.';
+    const box = $('#peek-box');
+    box.hidden = !CFG.ALLOW_HOST_ANSWER_PEEK;
+    $('#peek-answer').hidden = true;
+    $('#peek-answer').textContent = info.answer;
+    $('#btn-peek').hidden = false;
+    openModal('modal-hint');
+  }
+
+  // ----- submit / pass / result -----
+  let submitting = false;      // UI-level guard against rapid double taps (game.js is also idempotent)
+
+  function submitTurn(outcome) {
+    if (submitting) return;
+    submitting = true;
+    const result = Game.submit(outcome);
+    NTE.Sound.stopAll();
+    if (result) {
+      $('#btn-correct').disabled = true;
+      $('#btn-hint').disabled = true;
+      $('#btn-pass').disabled = true;
+      showResultModal();
+    }
+    setTimeout(function () { submitting = false; }, 350);
+  }
+
+  async function onPass() {
+    const s = Game.get();
+    if (!s || s.phase !== 'turn') return;
+    const player = Turns.currentPlayer(s);
+    const yes = await confirmDialog({
+      title: 'PASS / WRONG?',
+      message: 'Record NO points for ' + player.name + ' and move on to the next player?',
+      yes: 'YES, MARK INCORRECT',
+      no: 'CANCEL'
+    });
+    if (yes) { closeModal('modal-hint'); submitTurn('incorrect'); }
+  }
+
+  function showResultModal() {
+    const s = Game.get();
+    if (!s || !s.lastResult) return;
+    const rec = s.lastResult;
+    const player = s.players.find(function (p) { return p.id === rec.playerId; });
+    const card = $('#result-card');
+    card.dataset.outcome = rec.outcome;
+    $('#result-badge').textContent = rec.outcome === 'correct' ? '✔ CORRECT!' : '✖ INCORRECT / PASSED';
+    $('#result-points').textContent = rec.points > 0
+      ? '+' + rec.points + (rec.points === 1 ? ' POINT' : ' POINTS') + ' FOR ' + player.name.toUpperCase()
+      : 'NO POINTS FOR ' + player.name.toUpperCase();
+    $('#result-answer').textContent = Game.currentQuestion().answer;
+    const nextP = Turns.nextPlayer(s);
+    $('#result-next').textContent = nextP ? 'Next up: ' + nextP.name : 'That was the final turn!';
+    $('#btn-next').textContent = nextP ? 'NEXT PLAYER →' : 'SEE RESULTS 🏆';
+    $('#score-label').textContent = 'SCORE ' + player.score;
+    openModal('modal-result');
+  }
+
+  function onNext() {
+    const outcome = Game.next();
+    if (!outcome) return;
+    closeModal('modal-result');
+    if (outcome === 'finished') { renderResults(); showScreen('results'); launchConfetti(); }
+    else renderGame();
+  }
+
+  function onUndo() {
+    if (!Game.undo()) return;
+    closeModal('modal-result');
+    renderGame();
+  }
+
+  // ----- in-game menu -----
+  function openGameMenu() {
+    const s = Game.get();
+    if (!s) return;
+    const list = $('#menu-scores');
+    list.textContent = '';
+    s.players.forEach(function (p, i) {
+      const li = document.createElement('li');
+      if (p.id === Turns.currentPlayer(s).id) li.className = 'current';
+      const name = document.createElement('span'); name.textContent = (i + 1) + '. ' + p.name;
+      const score = document.createElement('strong'); score.textContent = p.score + ' pt' + (p.score === 1 ? '' : 's');
+      li.append(name, score);
+      list.appendChild(li);
+    });
+    openModal('modal-menu');
+  }
+
+  async function onRestart() {
+    const yes = await confirmDialog({
+      title: 'Restart game?',
+      message: 'Scores reset to zero and a fresh question order is dealt. Same players and generation.',
+      yes: 'YES, RESTART'
+    });
+    if (!yes) return;
+    closeModal('modal-menu');
+    Game.restartSame();
+    renderGame();
+  }
+
+  async function onQuit() {
+    const yes = await confirmDialog({
+      title: 'Quit to main menu?',
+      message: 'The current game and its scores will be lost.',
+      yes: 'YES, QUIT'
+    });
+    if (!yes) return;
+    closeModal('modal-menu');
+    Game.clear();
+    showMenu();
+  }
+
+  // =====================================================================
+  //  RESULTS SCREEN
+  // =====================================================================
+  function joinNames(names) {
+    if (names.length === 1) return names[0];
+    return names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1];
+  }
+
+  function renderResults() {
+    const s = Game.get();
+    if (!s) { showMenu(); return; }
+    const gen = NTE.getGeneration(s.generationId);
+    NTE.Themes.apply(gen);
+
+    const board = NTE.Scoring.ranking(s.players);
+    const winners = board.filter(function (e) { return e.rank === 1; }).map(function (e) { return e.player; });
+    const top = winners[0].score;
+
+    $('#results-kicker').textContent = winners.length > 1 ? "IT'S A TIE!" : 'WINNER!';
+    $('#results-winner').textContent = joinNames(winners.map(function (w) { return w.name.toUpperCase(); }));
+    $('#results-sub').textContent = (winners.length > 1 ? 'Tied with ' : 'With ') + top + (top === 1 ? ' point' : ' points') + ' · ' + gen.name;
+
+    const list = $('#leaderboard');
+    list.textContent = '';
+    board.forEach(function (entry) {
+      const p = entry.player;
+      const li = document.createElement('li');
+      li.className = 'lb-row' + (entry.rank === 1 ? ' first' : '');
+
+      const head = document.createElement('div'); head.className = 'lb-head';
+      const rank = document.createElement('span'); rank.className = 'lb-rank';
+      rank.textContent = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : '#' + entry.rank;
+      rank.setAttribute('aria-label', 'Rank ' + entry.rank);
+      const name = document.createElement('span'); name.className = 'lb-name'; name.textContent = p.name;
+      const score = document.createElement('span'); score.className = 'lb-score'; score.textContent = p.score + (p.score === 1 ? ' pt' : ' pts');
+      head.append(rank, name, score);
+
+      const stats = document.createElement('div'); stats.className = 'lb-stats';
+      [['Correct', p.correct], ['Incorrect', p.incorrect], ['Accuracy', entry.accuracy + '%'], ['Hints', p.hints]].forEach(function (pair) {
+        const tile = document.createElement('div'); tile.className = 'lb-stat';
+        const val = document.createElement('strong'); val.textContent = String(pair[1]);
+        const lab = document.createElement('span'); lab.textContent = pair[0];
+        tile.append(val, lab);
+        stats.appendChild(tile);
+      });
+      li.append(head, stats);
+      list.appendChild(li);
+    });
+  }
+
+  function launchConfetti() {
+    const box = $('#confetti');
+    box.textContent = '';
+    if (reducedMotion()) return;
+    const colors = ['#ff3df2', '#19f3ff', '#ffee00', '#7cff6b', '#ff8a00', '#ffffff', '#8b5cf6'];
+    for (let i = 0; i < 70; i++) {
+      const bit = document.createElement('i');
+      bit.style.left = (Math.random() * 100) + '%';
+      bit.style.background = colors[i % colors.length];
+      bit.style.animationDelay = (Math.random() * 2.5).toFixed(2) + 's';
+      bit.style.animationDuration = (3 + Math.random() * 3).toFixed(2) + 's';
+      bit.style.setProperty('--sway', (Math.random() * 80 - 40).toFixed(0) + 'px');
+      bit.style.width = (6 + Math.random() * 6).toFixed(0) + 'px';
+      bit.style.height = (8 + Math.random() * 8).toFixed(0) + 'px';
+      box.appendChild(bit);
+    }
+  }
+
+  function onPlayAgain() {
+    Game.restartSame();
+    renderGame();
+    showScreen('game');
+  }
+
+  function onMainMenu() {
+    Game.clear();
+    showMenu();
+  }
+
+  // =====================================================================
+  //  INIT
+  // =====================================================================
+  function init() {
+    bindModalGlobals();
+    bindSoundButtons();
+
+    // menu
+    $('#setup-form').addEventListener('submit', onStart);
+    $('#btn-add-player').addEventListener('click', addPlayer);
+    $('#btn-reset-all').addEventListener('click', resetAllData);
+    $('#custom-rounds').addEventListener('input', function (e) {
+      const clean = e.target.value.replace(/\D/g, '').slice(0, 2);
+      if (clean !== e.target.value) e.target.value = clean;
+      setup.customRounds = clean;
+      saveSetup();
+      showError('#rounds-error', '');
+      renderRoundsSummary();
+    });
+
+    // gameplay
+    $('#btn-correct').addEventListener('click', function () { submitTurn('correct'); });
+    $('#btn-hint').addEventListener('click', openHint);
+    $('#btn-pass').addEventListener('click', onPass);
+    $('#btn-menu').addEventListener('click', openGameMenu);
+    $('#btn-hint-close').addEventListener('click', function () { closeModal('modal-hint'); });
+    $('#btn-peek').addEventListener('click', function () {
+      $('#peek-answer').hidden = false;
+      $('#btn-peek').hidden = true;
+    });
+    $('#btn-next').addEventListener('click', onNext);
+    $('#btn-undo').addEventListener('click', onUndo);
+    $('#btn-menu-resume').addEventListener('click', function () { closeModal('modal-menu'); });
+    $('#btn-menu-restart').addEventListener('click', onRestart);
+    $('#btn-menu-quit').addEventListener('click', onQuit);
+    $('#btn-menu-reset').addEventListener('click', resetAllData);
+
+    // results
+    $('#btn-play-again').addEventListener('click', onPlayAgain);
+    $('#btn-main-menu').addEventListener('click', onMainMenu);
+  }
+
+  /** Pick the right screen on load: resume an active game, show saved results, or the menu. */
+  function route() {
+    const saved = Game.load();
+    if (saved && saved.status === 'playing') { renderGame(); showScreen('game'); }
+    else if (saved && saved.status === 'finished') { renderResults(); showScreen('results'); launchConfetti(); }
+    else showMenu();
+  }
+
+  NTE.UI = { init: init, route: route };
+})(typeof window !== 'undefined' ? window : globalThis);

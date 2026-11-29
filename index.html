@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0220" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>NAME THAT ERA</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="themes.css">
+</head>
+<body data-theme="genx" data-screen="menu">
+  <div id="bg-layer" aria-hidden="true"></div>
+
+  <main id="app">
+
+    <!-- ===================== MAIN MENU ===================== -->
+    <section id="screen-menu" class="screen screen-menu" hidden>
+      <header class="menu-head">
+        <h1 class="logo">NAME THAT ERA</h1>
+        <p class="tagline">Hear it. Guess it. Own the decade.</p>
+      </header>
+
+      <form id="setup-form" novalidate autocomplete="off">
+        <section class="card" aria-labelledby="h-gen">
+          <h2 id="h-gen" class="card-title"><span class="step">1</span> Pick a generation</h2>
+          <div id="gen-grid" class="gen-grid" role="radiogroup" aria-labelledby="h-gen"></div>
+        </section>
+
+        <section class="card" aria-labelledby="h-players">
+          <h2 id="h-players" class="card-title"><span class="step">2</span> Players</h2>
+          <ul id="player-list" class="player-list"></ul>
+          <p id="player-error" class="error" role="alert" hidden></p>
+          <button type="button" id="btn-add-player" class="btn btn-secondary">＋ Add player</button>
+          <p class="hint-text">2–8 players. Turns follow this order.</p>
+        </section>
+
+        <section class="card" aria-labelledby="h-rounds">
+          <h2 id="h-rounds" class="card-title"><span class="step">3</span> Rounds</h2>
+          <div id="round-chips" class="chips" role="radiogroup" aria-labelledby="h-rounds"></div>
+          <div id="custom-rounds-wrap" class="custom-rounds" hidden>
+            <label for="custom-rounds">Custom number of rounds (1–50)</label>
+            <input id="custom-rounds" class="input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="e.g. 12">
+          </div>
+          <p id="rounds-error" class="error" role="alert" hidden></p>
+          <p id="rounds-summary" class="hint-text"></p>
+        </section>
+
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <button type="submit" id="btn-start" class="btn btn-primary btn-start">START GAME</button>
+        <button type="button" id="btn-reset-all" class="btn-link">Reset all saved data</button>
+      </form>
+    </section>
+
+    <!-- ===================== GAMEPLAY ===================== -->
+    <section id="screen-game" class="screen screen-game" hidden>
+      <h1 class="game-title">NAME THAT ERA</h1>
+
+      <!-- utility strip: hint, pass/incorrect, menu -->
+      <div class="toolbar">
+        <button type="button" id="btn-hint" class="tool-btn"><span aria-hidden="true">❓</span> Question</button>
+        <button type="button" id="btn-pass" class="tool-btn"><span aria-hidden="true">⏭</span> Pass / Wrong</button>
+        <button type="button" id="btn-menu" class="tool-btn"><span aria-hidden="true">☰</span> Menu</button>
+      </div>
+
+      <div class="turn-plate">
+        <p id="era-label" class="era-label"></p>
+        <h2 id="turn-name" class="turn-name"></h2>
+        <div class="stats">
+          <span id="round-label" class="stat"></span>
+          <span id="score-label" class="stat"></span>
+        </div>
+      </div>
+
+      <div id="era-art" class="era-art" aria-hidden="true"></div>
+
+      <h3 class="listen-heading">LISTEN TO THE SOUNDS</h3>
+
+      <!-- exactly three sound buttons -->
+      <div id="sound-list" class="sound-list">
+        <button type="button" class="sound-btn" data-sound="0" aria-pressed="false">
+          <span class="sound-ico" aria-hidden="true"></span>
+          <span class="sound-text"><span class="sound-name">SOUND 1</span><span class="sound-state">TAP TO PLAY</span></span>
+          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+        </button>
+        <button type="button" class="sound-btn" data-sound="1" aria-pressed="false">
+          <span class="sound-ico" aria-hidden="true"></span>
+          <span class="sound-text"><span class="sound-name">SOUND 2</span><span class="sound-state">TAP TO PLAY</span></span>
+          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+        </button>
+        <button type="button" class="sound-btn" data-sound="2" aria-pressed="false">
+          <span class="sound-ico" aria-hidden="true"></span>
+          <span class="sound-text"><span class="sound-name">SOUND 3</span><span class="sound-state">TAP TO PLAY</span></span>
+          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+        </button>
+      </div>
+
+      <button type="button" id="btn-correct" class="btn-correct">CORRECT ANSWER</button>
+    </section>
+
+    <!-- ===================== RESULTS ===================== -->
+    <section id="screen-results" class="screen screen-results" hidden>
+      <div id="confetti" class="confetti" aria-hidden="true"></div>
+      <header class="results-hero">
+        <div id="trophy" class="trophy" aria-hidden="true">🏆</div>
+        <p id="results-kicker" class="results-kicker">WINNER</p>
+        <h2 id="results-winner" class="results-winner"></h2>
+        <p id="results-sub" class="results-sub"></p>
+      </header>
+      <ol id="leaderboard" class="leaderboard"></ol>
+      <div class="results-actions">
+        <button type="button" id="btn-play-again" class="btn btn-primary">▶ Play again</button>
+        <button type="button" id="btn-main-menu" class="btn btn-secondary">Main menu</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== MODALS ===================== -->
+  <div id="modal-hint" class="modal" role="dialog" aria-modal="true" aria-labelledby="hint-title" data-dismiss="true" hidden>
+    <div class="modal-card">
+      <h2 id="hint-title" class="modal-title">💡 HINT</h2>
+      <p id="hint-text" class="hint-body"></p>
+      <p id="hint-meta" class="hint-text"></p>
+      <div id="peek-box" class="peek-box" hidden>
+        <button type="button" id="btn-peek" class="btn btn-secondary">👁 Host only: show answer</button>
+        <p id="peek-answer" class="peek-answer" hidden></p>
+      </div>
+      <button type="button" id="btn-hint-close" class="btn btn-primary" data-autofocus>GOT IT</button>
+    </div>
+  </div>
+
+  <div id="modal-result" class="modal" role="dialog" aria-modal="true" aria-labelledby="result-badge" data-dismiss="false" hidden>
+    <div id="result-card" class="modal-card result-card" data-outcome="correct">
+      <p id="result-badge" class="result-badge"></p>
+      <p id="result-points" class="result-points"></p>
+      <p class="result-label">THE ANSWER WAS</p>
+      <p id="result-answer" class="result-answer"></p>
+      <p id="result-next" class="result-next"></p>
+      <button type="button" id="btn-next" class="btn btn-primary" data-autofocus>NEXT PLAYER →</button>
+      <button type="button" id="btn-undo" class="btn-link">Oops — undo that</button>
+    </div>
+  </div>
+
+  <div id="modal-menu" class="modal" role="dialog" aria-modal="true" aria-labelledby="menu-title" data-dismiss="true" hidden>
+    <div class="modal-card">
+      <h2 id="menu-title" class="modal-title">☰ GAME MENU</h2>
+      <ul id="menu-scores" class="menu-scores"></ul>
+      <button type="button" id="btn-menu-resume" class="btn btn-primary" data-autofocus>Resume game</button>
+      <button type="button" id="btn-menu-restart" class="btn btn-secondary">Restart game</button>
+      <button type="button" id="btn-menu-quit" class="btn btn-secondary">Quit to main menu</button>
+      <button type="button" id="btn-menu-reset" class="btn-link">Reset all saved data</button>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" data-dismiss="true" hidden>
+    <div class="modal-card">
+      <h2 id="confirm-title" class="modal-title"></h2>
+      <p id="confirm-message" class="confirm-message"></p>
+      <button type="button" id="btn-confirm-yes" class="btn btn-danger"></button>
+      <button type="button" id="btn-confirm-no" class="btn btn-secondary">Cancel</button>
+    </div>
+  </div>
+
+  <noscript><p style="padding:24px;font:18px sans-serif">NAME THAT ERA needs JavaScript enabled.</p></noscript>
+
+  <!-- Plain scripts (no modules) so the game also works by double-clicking index.html -->
+  <script src="config.js"></script>
+  <script src="generations.js"></script>
+  <script src="questions.js"></script>
+  <script src="validation.js"></script>
+  <script src="storage.js"></script>
+  <script src="scoring.js"></script>
+  <script src="turns.js"></script>
+  <script src="game.js"></script>
+  <script src="synth.js"></script>
+  <script src="sound.js"></script>
+  <script src="themes.js"></script>
+  <script src="ui.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

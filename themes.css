@@ -1,0 +1,258 @@
+/*
+ * NAME THAT ERA — visual themes. One block per generation, selected via <body data-theme="...">.
+ * Only colours, fonts, borders, shadows and decoration change; layout stays in base.css.
+ *
+ * To restyle an era, edit the variables in its block. Variable cheat-sheet:
+ *   --bg-base --text --text-dim            page colours
+ *   --title-font --title-color ...         logo / headings
+ *   --surface --surface-line --radius ...  cards and panels
+ *   --accent --accent-ink                  highlights (badges, progress bar, answer reveal)
+ *   --btn-* --prim-* --sound-* --go-*      secondary / primary / sound / green CORRECT buttons
+ */
+
+/* =====================================================================
+   SILENT GENERATION — vintage 1930s–40s: sepia paper, serif type, double rules, film flicker
+   ===================================================================== */
+body[data-theme="silent"] {
+  --bg-base: #e8dcc0; --text: #2a1c0c; --text-dim: #5d4a30;
+  --title-font: Georgia, 'Palatino Linotype', 'Book Antiqua', serif; --body-font: Georgia, 'Times New Roman', serif;
+  --title-color: #2a1c0c; --title-shadow: 1px 1px 0 #c9b88f; --title-spacing: .14em; --title-scale: .92;
+  --name-spacing: .06em;
+  --surface: #f6edd6; --surface-line: #2a1c0c; --bw: 3px; --bs: double; --radius: 4px;
+  --shadow: 0 2px 0 rgba(42, 28, 12, .25); --backdrop: none;
+  --accent: #8b1a1a; --accent-ink: #fff6e0; --accent-text: #8b1a1a;
+  --btn-bg: #f6edd6; --btn-ink: #2a1c0c; --btn-line: #2a1c0c; --btn-shadow: 0 3px 0 #2a1c0c;
+  --prim-bg: #8b1a1a; --prim-ink: #fff6e0; --prim-line: #2a1c0c; --prim-shadow: 0 4px 0 #2a1c0c;
+  --sound-bg: #f6edd6; --sound-ink: #2a1c0c; --sound-line: #2a1c0c; --sound-shadow: 0 4px 0 #2a1c0c;
+  --sound-on-bg: #2a1c0c; --sound-on-ink: #f6edd6;
+  --go-bg: #2e7d32; --go-ink: #fffbea; --go-line: #1b3d1d; --go-shadow: 0 6px 0 #1b3d1d;
+  --danger-bg: #8b1a1a; --danger-ink: #fff6e0;
+  --input-bg: #fffaf0; --input-ink: #2a1c0c;
+  --art-bg: #d8c8a3; --overlay: rgba(30, 18, 6, .72); --modal-bg: #f6edd6;
+  --error-ink: #9b1010; --error-bg: rgba(155, 16, 16, .1); --ok-ink: #1b6b2a;
+}
+body[data-theme="silent"] #bg-layer {
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 45%, rgba(60, 35, 10, .38) 100%),
+    repeating-linear-gradient(0deg, rgba(60, 40, 15, .05) 0 1px, transparent 1px 3px);
+  animation: flicker 4s steps(1) infinite;
+}
+body[data-theme="silent"] .logo, body[data-theme="silent"] .game-title {
+  border-top: 3px double #2a1c0c; border-bottom: 3px double #2a1c0c; padding: 6px 0; text-transform: uppercase;
+}
+body[data-theme="silent"] .step, body[data-theme="silent"] .stat { font-family: Georgia, serif; }
+@keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: .86; } 48% { opacity: 1; } 73% { opacity: .93; } 74% { opacity: 1; } }
+
+/* =====================================================================
+   BABY BOOMERS — 1950s–60s diner: turquoise, cherry red, chrome, checkerboard, script type
+   ===================================================================== */
+body[data-theme="boomers"] {
+  --bg-base: #bfe9e4; --text: #1d2a3a; --text-dim: #34495c;
+  --title-font: 'Brush Script MT', 'Snell Roundhand', 'Segoe Script', 'Lucida Handwriting', cursive;
+  --body-font: 'Trebuchet MS', 'Gill Sans', Verdana, sans-serif;
+  --title-color: #d62839; --title-shadow: 3px 3px 0 #fff6e0, 5px 5px 0 #1d2a3a; --title-spacing: .03em; --title-scale: 1.3;
+  --name-scale: 1.15; --name-shadow: 2px 2px 0 #fff6e0, 3px 3px 0 #1d2a3a; --go-scale: 1.15;
+  --surface: #fff6e0; --surface-line: #1d2a3a; --bw: 3px; --bs: solid; --radius: 22px;
+  --shadow: 0 5px 0 #1d2a3a; --backdrop: none;
+  --accent: #d62839; --accent-ink: #ffffff; --accent-text: #d62839;
+  --btn-bg: #ffffff; --btn-ink: #1d2a3a; --btn-line: #1d2a3a; --btn-shadow: 0 4px 0 #1d2a3a;
+  --prim-bg: #d62839; --prim-ink: #ffffff; --prim-line: #1d2a3a; --prim-shadow: 0 5px 0 #1d2a3a;
+  --sound-bg: linear-gradient(#ffffff, #d4ecee); --sound-ink: #1d2a3a; --sound-line: #1d2a3a; --sound-shadow: 0 5px 0 #1d2a3a;
+  --sound-on-bg: #d62839; --sound-on-ink: #ffffff;
+  --go-bg: #1fa34a; --go-ink: #ffffff; --go-line: #0d5a26; --go-shadow: 0 7px 0 #0d5a26;
+  --danger-bg: #d62839; --danger-ink: #ffffff;
+  --input-bg: #ffffff; --input-ink: #1d2a3a;
+  --art-bg: #fff6e0; --overlay: rgba(20, 40, 50, .65); --modal-bg: #fff6e0;
+  --error-ink: #b00020; --error-bg: rgba(176, 0, 32, .1); --ok-ink: #12762e;
+}
+body[data-theme="boomers"] #bg-layer {
+  background:
+    conic-gradient(#1d2a3a 25%, #fff6e0 0 50%, #1d2a3a 0 75%, #fff6e0 0) 0 0 / 28px 28px repeat-x,
+    conic-gradient(#1d2a3a 25%, #fff6e0 0 50%, #1d2a3a 0 75%, #fff6e0 0) 0 100% / 28px 28px repeat-x,
+    radial-gradient(circle, rgba(255, 255, 255, .55) 2px, transparent 3px) 0 0 / 26px 26px;
+  animation: dots 20s linear infinite;
+}
+body[data-theme="boomers"] .step, body[data-theme="boomers"] .stat { font-family: 'Trebuchet MS', sans-serif; }
+@keyframes dots { to { background-position: 28px 0, 28px 100%, 26px 26px; } }
+
+/* =====================================================================
+   GENERATION X — 1980s arcade neon: black + magenta/cyan glow, synth sun, scrolling grid
+   ===================================================================== */
+body[data-theme="genx"] {
+  --bg-base: #0a0220; --text: #eafcff; --text-dim: #a9b8ff;
+  --title-font: 'Courier New', Courier, 'Lucida Console', monospace; --body-font: 'Trebuchet MS', 'Courier New', monospace;
+  --title-color: #ff3df2; --title-shadow: 0 0 6px #ff3df2, 0 0 18px #ff3df2, 0 0 34px #7a00ff; --title-spacing: .08em; --title-scale: .88;
+  --name-shadow: 0 0 8px #19f3ff, 0 0 20px rgba(25, 243, 255, .7); --name-scale: .95; --go-scale: .95;
+  --surface: rgba(16, 6, 48, .88); --surface-line: #19f3ff; --bw: 2px; --bs: solid; --radius: 6px;
+  --shadow: 0 0 12px rgba(25, 243, 255, .55), inset 0 0 12px rgba(25, 243, 255, .18); --backdrop: none;
+  --accent: #ffee00; --accent-ink: #000000; --accent-text: #19f3ff;
+  --btn-bg: #12063a; --btn-ink: #19f3ff; --btn-line: #19f3ff; --btn-shadow: 0 0 10px rgba(25, 243, 255, .55);
+  --prim-bg: linear-gradient(#e020d0, #8a00c0); --prim-ink: #ffffff; --prim-line: #ffb3fb; --prim-shadow: 0 0 18px rgba(255, 61, 242, .8);
+  --sound-bg: #12063a; --sound-ink: #eafcff; --sound-line: #19f3ff; --sound-shadow: 0 0 12px rgba(25, 243, 255, .6);
+  --sound-on-bg: #19f3ff; --sound-on-ink: #06021a;
+  --go-bg: #00e676; --go-ink: #021a0b; --go-line: #b9ffd9; --go-shadow: 0 0 22px rgba(0, 230, 118, .85);
+  --danger-bg: #ff2b6a; --danger-ink: #ffffff;
+  --input-bg: #0a0220; --input-ink: #eafcff;
+  --art-bg: #12063a; --overlay: rgba(5, 0, 20, .82); --modal-bg: #12063a;
+  --error-ink: #ff8aa8; --error-bg: rgba(255, 43, 106, .18); --ok-ink: #5dff9a;
+}
+body[data-theme="genx"] #bg-layer { background: linear-gradient(#0a0220 0%, #2a0a5e 55%, #8a1fa8 100%); }
+body[data-theme="genx"] #bg-layer::before {
+  content: ''; position: absolute; left: 50%; bottom: 24%; width: 260px; height: 260px; margin-left: -130px; border-radius: 50%;
+  background: linear-gradient(#ffee00, #ff2bd6); opacity: .38;
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 16px, transparent 16px 21px);
+  mask-image: repeating-linear-gradient(to bottom, #000 0 16px, transparent 16px 21px);
+}
+body[data-theme="genx"] #bg-layer::after {
+  content: ''; position: absolute; left: -50%; right: -50%; bottom: 0; height: 45%;
+  background:
+    linear-gradient(rgba(25, 243, 255, .5) 1px, transparent 1px) 0 0 / 100% 36px,
+    linear-gradient(90deg, rgba(25, 243, 255, .5) 1px, transparent 1px) 0 0 / 48px 100%;
+  transform: perspective(300px) rotateX(60deg); transform-origin: bottom; animation: gridmove 1.4s linear infinite;
+}
+body[data-theme="genx"] .logo, body[data-theme="genx"] .game-title { animation: neon 3.2s ease-in-out infinite; text-transform: uppercase; }
+body[data-theme="genx"] .sound-btn.playing { box-shadow: 0 0 26px #19f3ff; }
+body[data-theme="genx"] .listen-heading, body[data-theme="genx"] .tagline { text-shadow: 0 0 6px #0a0220, 0 0 14px #0a0220; }
+@keyframes gridmove { to { background-position: 0 36px, 0 0; } }
+@keyframes neon { 0%, 100% { opacity: 1; } 50% { opacity: .82; } 52% { opacity: 1; } 54% { opacity: .7; } 56% { opacity: 1; } }
+
+/* =====================================================================
+   MILLENNIALS — 1990s–2000s Y2K: glossy bubble buttons, chrome, baby blue + hot pink, sparkles
+   ===================================================================== */
+body[data-theme="millennials"] {
+  --bg-base: #9ad8ff; --text: #0b1f4d; --text-dim: #2b4688;
+  --title-font: 'Trebuchet MS', Verdana, 'Lucida Grande', sans-serif; --body-font: Verdana, Tahoma, Geneva, sans-serif;
+  --title-color: #ffffff; --title-shadow: 0 2px 0 #ff2fa8, 0 4px 0 #6a2cff, 0 0 14px rgba(255, 255, 255, .9); --title-spacing: .03em; --title-scale: 1;
+  --name-shadow: 0 2px 0 #ffffff; --accent-text: #d6007f;
+  --surface: linear-gradient(#ffffff, #e2f1ff); --surface-line: #5b7fd6; --bw: 2px; --bs: solid; --radius: 18px;
+  --shadow: 0 6px 14px rgba(30, 60, 140, .35), inset 0 2px 0 #ffffff; --backdrop: none;
+  --accent: #d6007f; --accent-ink: #ffffff;
+  --btn-bg: linear-gradient(#ffffff, #c4d3ee 55%, #a9bbe0 56%, #dfe8f8); --btn-ink: #0b1f4d; --btn-line: #6f86b8; --btn-shadow: 0 3px 6px rgba(30, 60, 140, .4);
+  --prim-bg: linear-gradient(#ff8ad8, #ff2fa8 55%, #d6008a 56%, #ff5cc2); --prim-ink: #ffffff; --prim-line: #a8006b; --prim-shadow: 0 4px 10px rgba(168, 0, 107, .5);
+  --sound-bg: linear-gradient(#ffffff, #bfe4ff 55%, #9ed3ff 56%, #d6efff); --sound-ink: #0b1f4d; --sound-line: #4a90d9; --sound-shadow: 0 4px 10px rgba(30, 80, 160, .45);
+  --sound-on-bg: linear-gradient(#e9ff9a, #9eea1f 55%, #7ccd00 56%, #b6f54a); --sound-on-ink: #0b2a00;
+  --go-bg: linear-gradient(#8dff9f, #1fd05a 55%, #0aa63f 56%, #4be883); --go-ink: #05260f; --go-line: #0b7a30; --go-shadow: 0 6px 14px rgba(10, 130, 50, .55);
+  --danger-bg: linear-gradient(#ff9a9a, #ff3b3b 55%, #d11a1a 56%, #ff6a6a); --danger-ink: #ffffff;
+  --input-bg: #ffffff; --input-ink: #0b1f4d;
+  --art-bg: #c9a7ff; --overlay: rgba(20, 20, 80, .6); --modal-bg: linear-gradient(#ffffff, #e2f1ff);
+  --error-ink: #b00020; --error-bg: rgba(176, 0, 32, .1); --ok-ink: #0b7a30;
+}
+body[data-theme="millennials"] #bg-layer {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .6) 0 7px, transparent 8px) 0 0 / 110px 110px,
+    radial-gradient(circle, rgba(255, 255, 255, .45) 0 4px, transparent 5px) 55px 55px / 110px 110px,
+    linear-gradient(160deg, #8fd3ff, #c9a7ff 60%, #ffb3e6);
+  animation: bubbles 16s linear infinite;
+}
+body[data-theme="millennials"] .sound-btn, body[data-theme="millennials"] .btn-correct,
+body[data-theme="millennials"] .btn-primary, body[data-theme="millennials"] .tool-btn { position: relative; overflow: hidden; }
+body[data-theme="millennials"] .sound-btn::before, body[data-theme="millennials"] .btn-correct::before, body[data-theme="millennials"] .btn-primary::before {
+  content: ''; position: absolute; left: 8px; right: 8px; top: 3px; height: 38%; border-radius: 999px;
+  background: linear-gradient(rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); pointer-events: none;
+}
+body[data-theme="millennials"] .game-title, body[data-theme="millennials"] .logo { font-style: italic; font-weight: 900; }
+@keyframes bubbles { to { background-position: 0 -110px, 55px -55px, 0 0; } }
+
+/* =====================================================================
+   GENERATION Z — modern digital: dark mode, glassmorphism, purple/pink/cyan gradients
+   ===================================================================== */
+body[data-theme="genz"] {
+  --bg-base: #0e0e16; --text: #f4f4ff; --text-dim: #b4b4d4;
+  --title-font: 'SF Pro Display', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --body-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --title-color: #ffffff; --title-shadow: 0 0 24px rgba(139, 92, 246, .8); --title-spacing: -.01em; --title-scale: 1;
+  --name-shadow: 0 0 18px rgba(236, 72, 153, .6); --accent-text: #d8c4ff;
+  --surface: rgba(255, 255, 255, .07); --surface-line: rgba(255, 255, 255, .2); --bw: 1px; --bs: solid; --radius: 22px;
+  --shadow: 0 8px 30px rgba(0, 0, 0, .45); --backdrop: blur(14px);
+  --accent: #b68cff; --accent-ink: #0e0e16;
+  --btn-bg: rgba(255, 255, 255, .1); --btn-ink: #f4f4ff; --btn-line: rgba(255, 255, 255, .25); --btn-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+  --prim-bg: linear-gradient(135deg, #8b5cf6, #ec4899); --prim-ink: #ffffff; --prim-line: transparent; --prim-shadow: 0 8px 26px rgba(139, 92, 246, .5);
+  --sound-bg: rgba(255, 255, 255, .08); --sound-ink: #f4f4ff; --sound-line: rgba(255, 255, 255, .22); --sound-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  --sound-on-bg: linear-gradient(135deg, #22d3ee, #8b5cf6); --sound-on-ink: #06060c;
+  --go-bg: linear-gradient(135deg, #22c55e, #10b981); --go-ink: #04140a; --go-line: transparent; --go-shadow: 0 10px 30px rgba(34, 197, 94, .5);
+  --danger-bg: linear-gradient(135deg, #f43f5e, #ec4899); --danger-ink: #ffffff;
+  --input-bg: rgba(255, 255, 255, .1); --input-ink: #f4f4ff;
+  --art-bg: #14141f; --overlay: rgba(6, 6, 14, .72); --modal-bg: #1b1b2a;
+  --error-ink: #ff9bb0; --error-bg: rgba(244, 63, 94, .18); --ok-ink: #5dffa8;
+}
+body[data-theme="genz"] #bg-layer {
+  background:
+    radial-gradient(520px 420px at 10% 0%, rgba(139, 92, 246, .5), transparent 60%),
+    radial-gradient(520px 420px at 100% 40%, rgba(236, 72, 153, .38), transparent 60%),
+    radial-gradient(520px 420px at 30% 100%, rgba(34, 211, 238, .32), transparent 60%);
+  background-size: 140% 140%; animation: drift 16s ease-in-out infinite alternate;
+}
+body[data-theme="genz"] .btn, body[data-theme="genz"] .tool-btn, body[data-theme="genz"] .chip, body[data-theme="genz"] .gen-card { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body[data-theme="genz"] .btn-primary, body[data-theme="genz"] .btn-danger { color: #fff; }
+@keyframes drift { from { background-position: 0 0; } to { background-position: 40% 30%; } }
+
+/* =====================================================================
+   GENERATION ALPHA — colourful modern playful: chunky outlines, bright pops, bouncy motion
+   ===================================================================== */
+body[data-theme="alpha"] {
+  --bg-base: #fff3b0; --text: #2b1055; --text-dim: #5b3d99;
+  --title-font: 'Chalkboard SE', 'Marker Felt', 'Comic Sans MS', 'Comic Neue', 'Trebuchet MS', cursive, sans-serif;
+  --body-font: 'Nunito', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  --title-color: #d81b60; --title-shadow: 3px 3px 0 #2b1055; --title-spacing: .02em; --title-scale: 1;
+  --name-shadow: 2px 2px 0 #ffd23f; --accent-text: #7c1fd0;
+  --surface: #ffffff; --surface-line: #2b1055; --bw: 4px; --bs: solid; --radius: 26px;
+  --shadow: 5px 6px 0 #2b1055; --backdrop: none;
+  --accent: #d81b60; --accent-ink: #ffffff;
+  --btn-bg: #7ee8fa; --btn-ink: #2b1055; --btn-line: #2b1055; --btn-shadow: 3px 4px 0 #2b1055;
+  --prim-bg: #d81b60; --prim-ink: #ffffff; --prim-line: #2b1055; --prim-shadow: 4px 5px 0 #2b1055;
+  --sound-bg: #ffffff; --sound-ink: #2b1055; --sound-line: #2b1055; --sound-shadow: 4px 5px 0 #2b1055;
+  --sound-on-bg: #ffd23f; --sound-on-ink: #2b1055;
+  --go-bg: #2ecc71; --go-ink: #0b2b14; --go-line: #2b1055; --go-shadow: 5px 7px 0 #2b1055;
+  --danger-bg: #ff5252; --danger-ink: #2b1055;
+  --input-bg: #ffffff; --input-ink: #2b1055;
+  --art-bg: #fff3b0; --overlay: rgba(43, 16, 85, .65); --modal-bg: #ffffff;
+  --error-ink: #c2002f; --error-bg: rgba(194, 0, 47, .1); --ok-ink: #12762e;
+}
+body[data-theme="alpha"] #bg-layer {
+  background:
+    radial-gradient(circle, #ff8fb8 0 7px, transparent 8px) 0 0 / 90px 90px,
+    radial-gradient(circle, #6fd6ff 0 6px, transparent 7px) 45px 45px / 90px 90px,
+    radial-gradient(circle, #7ae582 0 5px, transparent 6px) 20px 62px / 90px 90px;
+  opacity: .6; animation: confettidots 22s linear infinite;
+}
+body[data-theme="alpha"] .logo, body[data-theme="alpha"] .game-title { animation: bob 2.6s ease-in-out infinite; }
+body[data-theme="alpha"] .step, body[data-theme="alpha"] .stat { border: 3px solid #2b1055; }
+body[data-theme="alpha"] .sound-btn:not(.playing):hover { transform: rotate(-.6deg); }
+@keyframes confettidots { to { background-position: 90px 90px, 135px 135px, 110px 152px; } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
+
+/* =====================================================================
+   GENERATION BETA — futuristic: deep space navy, holographic cyan/lime, thin lines, scan sweep
+   ===================================================================== */
+body[data-theme="beta"] {
+  --bg-base: #03060f; --text: #e8fbff; --text-dim: #93bccb;
+  --title-font: 'Eurostile', 'Bank Gothic', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; --body-font: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --title-color: #7df9ff; --title-shadow: 0 0 14px rgba(125, 249, 255, .7); --title-spacing: .16em; --title-scale: .76;
+  --name-shadow: 0 0 14px rgba(124, 255, 107, .6); --name-spacing: .1em; --name-scale: .9; --go-scale: .92; --accent-text: #7cff6b;
+  --surface: rgba(8, 22, 40, .8); --surface-line: rgba(125, 249, 255, .6); --bw: 1px; --bs: solid; --radius: 10px;
+  --shadow: 0 0 18px rgba(0, 229, 255, .25), inset 0 0 18px rgba(0, 229, 255, .08); --backdrop: blur(6px);
+  --accent: #7cff6b; --accent-ink: #02121a;
+  --btn-bg: rgba(10, 30, 52, .85); --btn-ink: #e8fbff; --btn-line: rgba(125, 249, 255, .6); --btn-shadow: 0 0 12px rgba(0, 229, 255, .25);
+  --prim-bg: linear-gradient(90deg, #00e5ff, #7cff6b); --prim-ink: #02121a; --prim-line: transparent; --prim-shadow: 0 0 24px rgba(0, 229, 255, .5);
+  --sound-bg: rgba(10, 30, 52, .88); --sound-ink: #e8fbff; --sound-line: rgba(125, 249, 255, .65); --sound-shadow: 0 0 14px rgba(0, 229, 255, .3);
+  --sound-on-bg: linear-gradient(90deg, #00e5ff, #7cff6b); --sound-on-ink: #02121a;
+  --go-bg: linear-gradient(90deg, #16e07a, #9dff5a); --go-ink: #02140a; --go-line: rgba(255, 255, 255, .5); --go-shadow: 0 0 28px rgba(124, 255, 107, .55);
+  --danger-bg: #ff4d6d; --danger-ink: #1a0008;
+  --input-bg: rgba(3, 12, 24, .9); --input-ink: #e8fbff;
+  --art-bg: #03101e; --overlay: rgba(1, 4, 12, .8); --modal-bg: #07192c;
+  --error-ink: #ff9bb0; --error-bg: rgba(255, 77, 109, .18); --ok-ink: #7cff6b;
+}
+body[data-theme="beta"] #bg-layer {
+  background:
+    radial-gradient(circle at 50% 120%, rgba(0, 229, 255, .35), transparent 55%),
+    repeating-radial-gradient(circle at 50% 120%, rgba(125, 249, 255, .1) 0 2px, transparent 2px 48px),
+    linear-gradient(#03060f, #06182c);
+}
+body[data-theme="beta"] #bg-layer::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 90px;
+  background: linear-gradient(rgba(125, 249, 255, 0), rgba(125, 249, 255, .09), rgba(125, 249, 255, 0));
+  animation: scan 7s linear infinite;
+}
+body[data-theme="beta"] .logo, body[data-theme="beta"] .game-title, body[data-theme="beta"] .card-title, body[data-theme="beta"] .listen-heading, body[data-theme="beta"] .modal-title { text-transform: uppercase; }
+body[data-theme="beta"] .btn-correct, body[data-theme="beta"] .sound-btn, body[data-theme="beta"] .btn { text-transform: uppercase; }
+@keyframes scan { from { transform: translateY(-120px); } to { transform: translateY(110vh); } }
