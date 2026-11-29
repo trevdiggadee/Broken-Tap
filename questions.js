@@ -104,20 +104,6 @@
       { answer: 'Gen Alpha Placeholder Answer 8',  hint: 'Gen Alpha placeholder hint 8 — edit in questions.js' },
       { answer: 'Gen Alpha Placeholder Answer 9',  hint: 'Gen Alpha placeholder hint 9 — edit in questions.js' },
       { answer: 'Gen Alpha Placeholder Answer 10', hint: 'Gen Alpha placeholder hint 10 — edit in questions.js' }
-    ],
-
-    // ---------------- GENERATION BETA (2025 onward) ----------------
-    beta: [
-      { answer: 'Gen Beta Placeholder Answer 1',  hint: 'Gen Beta placeholder hint 1 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 2',  hint: 'Gen Beta placeholder hint 2 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 3',  hint: 'Gen Beta placeholder hint 3 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 4',  hint: 'Gen Beta placeholder hint 4 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 5',  hint: 'Gen Beta placeholder hint 5 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 6',  hint: 'Gen Beta placeholder hint 6 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 7',  hint: 'Gen Beta placeholder hint 7 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 8',  hint: 'Gen Beta placeholder hint 8 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 9',  hint: 'Gen Beta placeholder hint 9 — edit in questions.js' },
-      { answer: 'Gen Beta Placeholder Answer 10', hint: 'Gen Beta placeholder hint 10 — edit in questions.js' }
     ]
   };
 })(typeof window !== 'undefined' ? window : globalThis);

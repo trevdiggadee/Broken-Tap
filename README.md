@@ -22,8 +22,10 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
 
 ## How to play
 
-1. **Main menu** — choose a generation, enter at least two player names (add/remove with ＋ / ✕), choose
-   5 / 10 / 15 / 20 rounds or a custom number (1–50), then tap **START GAME**.
+1. **Main menu** — one screen, no scrolling. Pick an era (Silent, Boomers, Gen X, Millennials, Gen Z or Gen Alpha;
+   the whole game re-skins instantly), enter at least two player names (add/remove with ＋ Add / ✕; with many
+   players the list scrolls inside its box), choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in the
+   Custom box, then tap **START GAME**.
 2. **Gameplay** — the screen shows whose turn it is, the round and that player's score.
    Tap **SOUND 1 / 2 / 3** to hear each clip (5 seconds each; tap again to restart it).
    The player says their answer out loud, then the host decides:
@@ -74,7 +76,7 @@ Notes
 ## Add or edit questions, answers and hints
 
 Open **`questions.js`**. There is one list per generation (`silent`, `boomers`, `genx`, `millennials`,
-`genz`, `alpha`, `beta`). Add an entry to any list:
+`genz`, `alpha`). Add an entry to any list:
 
 ```js
 { answer: 'Dial-up modem', hint: 'Screeching before you could check email.' }
@@ -106,16 +108,17 @@ All in `config.js`:
 
 Each era has a drawn SVG banner (`themes.js`). To use your own image, put it in this folder and set `artwork`
 on that generation in `generations.js`, e.g. `artwork: 'genx.png'`.
-Colours, fonts, borders and animations for each era live in `themes.css` (one block per generation).
+Colours, borders and animations for each era live in `themes.css` (one block per generation). The font is the
+ same in every era — it is set once in `base.css` (`--font`), so change it there if you want a different one.
 
 ## Files (all in the same folder)
 
 ```
 index.html          screens (menu, game, results) and popups
 base.css            layout & components — identical for every era
-themes.css          the seven visual skins (colours, fonts, backgrounds, animation)
+themes.css          the six visual skins (colours, fonts, backgrounds, animation)
 config.js           rules, limits, sound settings, default sound file names
-generations.js      the seven generations (names, years, emoji, theme, artwork)
+generations.js      the six generations (names, years, emoji, theme, artwork)
 questions.js        answers, hints and optional per-question sounds   <- edit this
 validation.js       player-name and round-count validation
 storage.js          safe localStorage wrapper

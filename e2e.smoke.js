@@ -29,7 +29,54 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
 
   await page.goto(url);
   await page.waitForSelector('#screen-menu:not([hidden])');
-  ok(await page.locator('.gen-card').count() === 7, '7 generation cards');
+  ok(await page.locator('.gen-card').count() === 6, '6 generation cards (no Gen Beta)');
+  ok(await page.locator('.gen-card[data-gen="beta"]').count() === 0, 'beta card gone');
+
+  // ---- the menu fits one screen at common phone / tablet / desktop sizes ----
+  const sizes = [[375, 667], [360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [1280, 800]];
+  const fit = () => page.evaluate(() => ({
+    v: document.querySelector('#app').scrollHeight - document.querySelector('#app').clientHeight,
+    h: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    page: document.documentElement.scrollHeight - window.innerHeight,
+    start: document.querySelector('#btn-start').getBoundingClientRect().bottom <= window.innerHeight
+  }));
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(700);                     // let the entrance animation settle
+    const f = await fit();
+    ok(f.v <= 0 && f.page <= 0 && f.h <= 0 && f.start, 'menu fits ' + w + 'x' + h + ' ' + JSON.stringify(f));
+    const rowsVisible = await page.evaluate(() => {
+      const list = document.querySelector('#player-list').getBoundingClientRect();
+      return [...document.querySelectorAll('.player-row')].slice(0, 2).every((r) => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; });
+    });
+    ok(rowsVisible, 'both player rows fully visible at ' + w + 'x' + h);
+  }
+  // every era keeps both player rows visible and the page un-scrolled on short phones
+  const rowsOk = () => page.evaluate(() => {
+    const list = document.querySelector('#player-list').getBoundingClientRect();
+    return [...document.querySelectorAll('.player-row')].slice(0, 2).every((r) => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; });
+  });
+  for (const [w, h] of [[375, 667], [360, 640], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const id of ['silent', 'boomers', 'genx', 'millennials', 'genz', 'alpha']) {
+      await page.click('.gen-card[data-gen="' + id + '"]');
+      await page.waitForTimeout(150);
+      const f = await fit();
+      ok(f.v <= 0 && f.page <= 0 && f.h <= 0 && f.start && await rowsOk(), 'menu fits in ' + id + ' at ' + w + 'x' + h + ' ' + JSON.stringify(f));
+    }
+  }
+  await page.click('.gen-card[data-gen="genx"]');
+  // many players: the page still does not scroll (the player list scrolls inside its panel)
+  await page.setViewportSize({ width: 375, height: 667 });
+  for (let i = 0; i < 6; i++) await page.click('#btn-add-player');
+  await page.waitForTimeout(300);
+  const f8 = await fit();
+  ok(f8.v <= 0 && f8.page <= 0 && f8.start, '8 players still fit one screen ' + JSON.stringify(f8));
+  ok(await page.evaluate(() => { const l = document.querySelector('#player-list'); return l.scrollHeight > l.clientHeight; }), 'player list scrolls inside its panel');
+  ok(await page.locator('#btn-add-player').isDisabled(), 'add disabled at 8 players');
+  while (await page.locator('.player-row').count() > 2) await page.click('.player-row:last-child .icon-btn');
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shotDir, '01-menu.png'), fullPage: true });
 
   // ---- validation ----
@@ -49,8 +96,8 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   ok(await page.locator('.player-row').count() === 2, 'third player removed');
 
   // custom rounds validation
-  await page.click('.chip:has-text("Custom")');
   await page.fill('#custom-rounds', '0');
+  ok(await page.locator('#custom-rounds.selected').count() === 1, 'typing in the custom field selects it');
   await page.click('#btn-start');
   ok(!(await page.locator('#rounds-error').isHidden()), 'bad custom rounds flagged');
   await page.fill('#custom-rounds', '2');
@@ -165,12 +212,15 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   ok((await page.inputValue('.player-row:nth-child(1) input')) === 'Sarah', 'names remembered on menu');
 
   // ---- every theme: no horizontal scroll, fixed layout, screenshot ----
-  const gens = ['silent', 'boomers', 'genx', 'millennials', 'genz', 'alpha', 'beta'];
+  const gens = ['silent', 'boomers', 'genx', 'millennials', 'genz', 'alpha'];
+  const fonts = {};
   for (const id of gens) {
     await page.click('.gen-card[data-gen="' + id + '"]');
     await page.click('#btn-start');
     await page.waitForSelector('#screen-game:not([hidden])');
     ok((await page.getAttribute('body', 'data-theme')) === id, 'theme ' + id);
+    fonts[id] = await page.evaluate(() => ['body', '.game-title', '.era-label', '.turn-name', '.stat', '.listen-heading', '.sound-name', '.sound-state', '.btn-correct', '.tool-btn']
+      .map((s) => { const c = getComputedStyle(document.querySelector(s)); return s + '|' + c.fontFamily + '|' + c.fontStyle + '|' + c.fontWeight; }).join(';'));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(overflow <= 0, id + ' has no horizontal scroll (overflow ' + overflow + ')');
     const order = await page.evaluate(() => ['.game-title', '.era-label', '.turn-name', '#round-label', '#era-art', '.listen-heading', '.sound-btn[data-sound="0"]', '.sound-btn[data-sound="1"]', '.sound-btn[data-sound="2"]', '#btn-correct']
@@ -182,6 +232,8 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
     await page.click('#btn-menu'); await page.click('#btn-menu-quit'); await page.click('#btn-confirm-yes');
     await page.waitForSelector('#screen-menu:not([hidden])');
   }
+
+  ok(new Set(Object.values(fonts)).size === 1, 'identical fonts (family, style, weight) in every era');
 
   // ---- tie handling through the UI ----
   await page.click('.chip:has-text("5")');

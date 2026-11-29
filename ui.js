@@ -170,15 +170,16 @@
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(selected));
       btn.dataset.gen = gen.id;
-      const emoji = document.createElement('span'); emoji.className = 'gen-emoji'; emoji.setAttribute('aria-hidden', 'true'); emoji.textContent = gen.emoji;
-      const name = document.createElement('span'); name.className = 'gen-name'; name.textContent = gen.name;
+      const orb = document.createElement('span'); orb.className = 'gen-orb'; orb.setAttribute('aria-hidden', 'true'); orb.textContent = gen.emoji;
+      const name = document.createElement('span'); name.className = 'gen-name'; name.textContent = gen.short || gen.name;
       const years = document.createElement('span'); years.className = 'gen-years'; years.textContent = gen.years;
-      const tag = document.createElement('span'); tag.className = 'gen-tag'; tag.textContent = gen.tagline;
-      btn.append(emoji, name, years, tag);
+      btn.setAttribute('aria-label', gen.name + ', ' + gen.years);
+      btn.append(orb, name, years);
       btn.addEventListener('click', function () {
         setup.generationId = gen.id;
         saveSetup();
         NTE.Themes.apply(gen);
+        paintTagline();
         $$('.gen-card', grid).forEach(function (c) {
           const on = c.dataset.gen === gen.id;
           c.classList.toggle('selected', on);
@@ -187,6 +188,13 @@
       });
       grid.appendChild(btn);
     });
+    paintTagline();
+  }
+
+  /** Small caption above the era grid: the selected era's tagline. */
+  function paintTagline() {
+    const gen = NTE.getGeneration(setup.generationId);
+    $('#gen-tagline').textContent = gen ? gen.tagline : '';
   }
 
   // ----- players -----
@@ -205,7 +213,9 @@
     setup.players.forEach(function (name, i) {
       const li = document.createElement('li');
       li.className = 'player-row';
-      const badge = document.createElement('span'); badge.className = 'player-badge'; badge.textContent = String(i + 1); badge.setAttribute('aria-hidden', 'true');
+      const badge = document.createElement('span'); badge.className = 'player-badge'; badge.setAttribute('aria-hidden', 'true');
+      badge.style.setProperty('--h', String((i * 47 + 200) % 360));
+      paintBadge(badge, name, i);
       const input = document.createElement('input');
       input.type = 'text'; input.className = 'input'; input.value = name;
       input.maxLength = CFG.MAX_NAME_LENGTH + 4;     // validation reports the exact limit
@@ -215,6 +225,7 @@
       input.setAttribute('autocapitalize', 'words');
       input.addEventListener('input', function () {
         setup.players[i] = input.value;
+        paintBadge(badge, input.value, i);
         saveSetup();
         if (li.classList.contains('invalid')) setRowError(li, null);
         showError('#player-error', '');
@@ -236,7 +247,14 @@
       list.appendChild(li);
     });
     $('#btn-add-player').disabled = setup.players.length >= CFG.MAX_PLAYERS;
+    $('#player-count').textContent = setup.players.length + '/' + CFG.MAX_PLAYERS;
     renderRoundsSummary();
+  }
+
+  /** Player avatar: first letter of the name (or the player number while it's empty). */
+  function paintBadge(badge, name, index) {
+    const clean = Validate.cleanName(name);
+    badge.textContent = clean ? Array.from(clean)[0].toUpperCase() : String(index + 1);
   }
 
   function addPlayer() {
@@ -252,25 +270,25 @@
   function renderRounds() {
     const chips = $('#round-chips');
     chips.textContent = '';
-    CFG.ROUND_PRESETS.concat(['custom']).forEach(function (value) {
+    CFG.ROUND_PRESETS.forEach(function (value) {
       const on = setup.roundsChoice === value;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip' + (on ? ' selected' : '');
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(on));
-      b.textContent = value === 'custom' ? 'Custom' : String(value);
+      b.textContent = String(value);
       b.addEventListener('click', function () {
         setup.roundsChoice = value;
         saveSetup();
         renderRounds();
-        if (value === 'custom') $('#custom-rounds').focus();
       });
       chips.appendChild(b);
     });
+    const input = $('#custom-rounds');
     const custom = setup.roundsChoice === 'custom';
-    $('#custom-rounds-wrap').hidden = !custom;
-    $('#custom-rounds').value = setup.customRounds;
+    input.classList.toggle('selected', custom);
+    if (input.value !== setup.customRounds) input.value = setup.customRounds;
     showError('#rounds-error', '');
     renderRoundsSummary();
   }
@@ -595,10 +613,18 @@
     $('#setup-form').addEventListener('submit', onStart);
     $('#btn-add-player').addEventListener('click', addPlayer);
     $('#btn-reset-all').addEventListener('click', resetAllData);
+    function chooseCustom() {
+      if (setup.roundsChoice === 'custom') return;
+      setup.roundsChoice = 'custom';
+      saveSetup();
+      renderRounds();
+    }
+    $('#custom-rounds').addEventListener('focus', chooseCustom);
     $('#custom-rounds').addEventListener('input', function (e) {
       const clean = e.target.value.replace(/\D/g, '').slice(0, 2);
       if (clean !== e.target.value) e.target.value = clean;
       setup.customRounds = clean;
+      chooseCustom();
       saveSetup();
       showError('#rounds-error', '');
       renderRoundsSummary();

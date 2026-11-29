@@ -30,7 +30,8 @@ function ok(cond, msg) {
 function eq(a, b, msg) { ok(JSON.stringify(a) === JSON.stringify(b), msg + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')'); }
 
 // ---- data ----
-eq(NTE.GENERATIONS.length, 7, '7 generations');
+eq(NTE.GENERATIONS.length, 6, '6 generations');
+ok(!NTE.getGeneration('beta') && !NTE.QUESTIONS.beta, 'Gen Beta removed');
 NTE.GENERATIONS.forEach((g) => ok((NTE.QUESTIONS[g.id] || []).length > 0, 'questions for ' + g.id));
 
 // ---- validation ----
@@ -94,7 +95,7 @@ ok(NTE.Game.load() === null, 'corrupt save discarded');
 ok(!('nameThatEra.game.v1' in store), 'corrupt save removed');
 
 // ---- hints, undo ----
-NTE.Game.create({ generationId: 'beta', players: ['X', 'Y'], rounds: 1 });
+NTE.Game.create({ generationId: 'genz', players: ['X', 'Y'], rounds: 1 });
 const h1 = NTE.Game.useHint(); NTE.Game.useHint();
 eq(NTE.Game.get().players[0].hints, 1, 'hint counted once per turn');
 ok(h1.hint && h1.answer, 'hint payload');

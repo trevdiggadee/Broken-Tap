@@ -16,7 +16,7 @@
 
   const THEME_COLORS = {
     silent: '#e8dcc0', boomers: '#bfe9e4', genx: '#0a0220', millennials: '#9ad8ff',
-    genz: '#0e0e16', alpha: '#fff3b0', beta: '#03060f'
+    genz: '#0e0e16', alpha: '#fff3b0'
   };
 
   const SVG_OPEN = '<svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" focusable="false">';
@@ -59,7 +59,7 @@
         '<circle cx="80" cy="24" r="11" fill="#e8d3a2" stroke="#2a1c0c" stroke-width="2"/><line x1="80" y1="24" x2="86" y2="18" stroke="#2a1c0c" stroke-width="2"/>' +
         '<circle cx="80" cy="54" r="11" fill="#e8d3a2" stroke="#2a1c0c" stroke-width="2"/><line x1="80" y1="54" x2="75" y2="60" stroke="#2a1c0c" stroke-width="2"/></g>' +
         '<g fill="none" stroke="#2a1c0c" stroke-width="3" stroke-linecap="round"><path d="M132 52q-10 8 0 16"/><path d="M120 44q-18 16 0 32"/><path d="M268 52q10 8 0 16"/><path d="M280 44q18 16 0 32"/></g>' +
-        '<g fill="#2a1c0c" font-family="Georgia,serif" font-size="22"><text x="48" y="48">♪</text><text x="76" y="86">♫</text><text x="316" y="50">♫</text><text x="338" y="88">♪</text></g></svg>';
+        '<g fill="#2a1c0c" font-size="22"><text x="48" y="48">♪</text><text x="76" y="86">♫</text><text x="316" y="50">♫</text><text x="338" y="88">♪</text></g></svg>';
     },
     boomers: function () {
       return SVG_OPEN + '<rect width="400" height="120" fill="#fff6e0"/>' +
@@ -126,23 +126,6 @@
         '<path d="M184 66v14M177 73h14" stroke="#fff" stroke-linecap="round"/><circle cx="212" cy="68" r="4" fill="#ffd23f"/><circle cx="220" cy="78" r="4" fill="#ff4d8d"/></g>' +
         '<path d="M20 60 q10 -14 20 0 t20 0" stroke="#ff4d8d" stroke-width="4" fill="none" stroke-linecap="round"/>' +
         '<path d="M340 52 q10 -14 20 0 t20 0" stroke="#4cc9f0" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
-    },
-    beta: function () {
-      let hex = '';
-      [[40, 30], [78, 52], [40, 74], [360, 30], [322, 52], [360, 74]].forEach(function (p) {
-        let pts = '';
-        for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i; pts += (p[0] + Math.cos(a) * 18).toFixed(1) + ',' + (p[1] + Math.sin(a) * 18).toFixed(1) + ' '; }
-        hex += '<polygon points="' + pts + '" fill="none" stroke="#7df9ff" stroke-opacity=".5" stroke-width="1.5"/>';
-      });
-      let scan = '';
-      for (let y = 4; y < 120; y += 6) scan += '<line x1="0" x2="400" y1="' + y + '" y2="' + y + '" stroke="#7df9ff" stroke-opacity=".06"/>';
-      return SVG_OPEN +
-        '<defs><radialGradient id="art-core" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#7df9ff"/><stop offset="1" stop-color="#7df9ff" stop-opacity="0"/></radialGradient>' +
-        '<linearGradient id="art-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03060f"/><stop offset="1" stop-color="#0b2a44"/></linearGradient></defs>' +
-        '<rect width="400" height="120" fill="url(#art-bg)"/>' + hex + scan +
-        '<g fill="none" stroke="#7df9ff" stroke-opacity=".6" stroke-width="1.5"><ellipse cx="200" cy="60" rx="150" ry="34"/><ellipse cx="200" cy="60" rx="110" ry="24"/><ellipse cx="200" cy="60" rx="70" ry="14"/></g>' +
-        '<circle cx="200" cy="60" r="30" fill="url(#art-core)"/><circle cx="200" cy="60" r="7" fill="#fff"/>' +
-        '<circle cx="350" cy="60" r="5" fill="#7cff6b"/><circle cx="130" cy="75" r="4" fill="#00e5ff"/><circle cx="272" cy="48" r="3.5" fill="#7cff6b"/></svg>';
     }
   };
 

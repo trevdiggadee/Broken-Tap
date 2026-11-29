@@ -15,41 +15,50 @@
 
   <main id="app">
 
-    <!-- ===================== MAIN MENU ===================== -->
+    <!-- ===================== MAIN MENU (one screen) ===================== -->
     <section id="screen-menu" class="screen screen-menu" hidden>
+      <div class="notes" aria-hidden="true"><span>♪</span><span>♫</span><span>♬</span><span>♪</span><span>♫</span><span>♩</span></div>
+
       <header class="menu-head">
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <h1 class="logo">NAME THAT ERA</h1>
         <p class="tagline">Hear it. Guess it. Own the decade.</p>
       </header>
 
       <form id="setup-form" novalidate autocomplete="off">
-        <section class="card" aria-labelledby="h-gen">
-          <h2 id="h-gen" class="card-title"><span class="step">1</span> Pick a generation</h2>
+        <section class="panel panel-gen" aria-labelledby="h-gen">
+          <div class="panel-head">
+            <h2 id="h-gen" class="panel-title">Pick your era</h2>
+            <p id="gen-tagline" class="panel-sub"></p>
+          </div>
           <div id="gen-grid" class="gen-grid" role="radiogroup" aria-labelledby="h-gen"></div>
         </section>
 
-        <section class="card" aria-labelledby="h-players">
-          <h2 id="h-players" class="card-title"><span class="step">2</span> Players</h2>
+        <section class="panel panel-players" aria-labelledby="h-players">
+          <div class="panel-head">
+            <h2 id="h-players" class="panel-title">Players <span id="player-count" class="count"></span></h2>
+            <button type="button" id="btn-add-player" class="mini-btn">＋ Add</button>
+          </div>
           <ul id="player-list" class="player-list"></ul>
           <p id="player-error" class="error" role="alert" hidden></p>
-          <button type="button" id="btn-add-player" class="btn btn-secondary">＋ Add player</button>
-          <p class="hint-text">2–8 players. Turns follow this order.</p>
         </section>
 
-        <section class="card" aria-labelledby="h-rounds">
-          <h2 id="h-rounds" class="card-title"><span class="step">3</span> Rounds</h2>
-          <div id="round-chips" class="chips" role="radiogroup" aria-labelledby="h-rounds"></div>
-          <div id="custom-rounds-wrap" class="custom-rounds" hidden>
-            <label for="custom-rounds">Custom number of rounds (1–50)</label>
-            <input id="custom-rounds" class="input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="e.g. 12">
+        <section class="panel panel-rounds" aria-labelledby="h-rounds">
+          <div class="panel-head">
+            <h2 id="h-rounds" class="panel-title">Rounds</h2>
+            <p id="rounds-summary" class="rounds-summary"></p>
+          </div>
+          <div class="rounds-row">
+            <div id="round-chips" class="chips" role="radiogroup" aria-labelledby="h-rounds"></div>
+            <input id="custom-rounds" class="chip chip-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2"
+                   placeholder="Custom" aria-label="Custom number of rounds, 1 to 50">
           </div>
           <p id="rounds-error" class="error" role="alert" hidden></p>
-          <p id="rounds-summary" class="hint-text"></p>
         </section>
 
         <p id="form-error" class="error" role="alert" hidden></p>
-        <button type="submit" id="btn-start" class="btn btn-primary btn-start">START GAME</button>
-        <button type="button" id="btn-reset-all" class="btn-link">Reset all saved data</button>
+        <button type="submit" id="btn-start" class="btn btn-primary btn-start">▶ START GAME</button>
+        <button type="button" id="btn-reset-all" class="btn-link">Reset saved data</button>
       </form>
     </section>
 
