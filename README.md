@@ -26,11 +26,14 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
    the whole game re-skins instantly), enter at least two player names (add/remove with ＋ Add / ✕; with many
    players the list scrolls inside its box), choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in the
    Custom box, then tap **START GAME**.
-2. **Gameplay** — the screen shows whose turn it is, the round and that player's score.
-   Tap **SOUND 1 / 2 / 3** to hear each clip (5 seconds each; tap again to restart it).
-   The player says their answer out loud, then the host decides:
-   - **CORRECT ANSWER** (big green button) — scores a point and shows the real answer.
-   - **PASS / WRONG** — asks "are you sure?", then records an incorrect answer (0 points).
+2. **Gameplay** — the host holds the device; the players guess out loud. The screen shows whose turn it is,
+   the round, a scoreboard strip and a progress bar. Tap **SOUND 1 / 2 / 3** to hear each clip (5 seconds each;
+   tap again to restart it). Then:
+   - **ANSWER** (⏱) — stops all audio and starts the speaking countdown (default 15 s) so the player can say
+     their guess with no sound playing. When time is up the screen shows "TIME'S UP" (beep + vibration) —
+     **nothing is scored automatically**. Tap again to cancel, or tap a sound to keep listening.
+   - **CORRECT ANSWER** (big green button) — host judges the guess right: scores a point, shows the real answer.
+   - **WRONG** — asks "are you sure?", then records an incorrect answer / pass (0 points).
    - **QUESTION** — shows a hint (counted per player). The popup also has a hidden *Host only: show answer*
      button so the host can judge a guess.
    - **MENU** — scoreboard, restart, quit, reset saved data.
@@ -38,7 +41,7 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
 4. After the last round the **results screen** shows the winner (ties are handled), a ranked leaderboard
    with score, correct/incorrect, accuracy and hints, plus **Play again** and **Main menu**.
 
-Nothing is scored automatically: every point needs a tap on CORRECT ANSWER. Each player gets exactly one
+Nothing is scored automatically: every point needs the host to tap CORRECT ANSWER. Each player gets exactly one
 turn per round, in the order the names were entered. Every turn uses a different question.
 
 Progress is saved in the browser (`localStorage`), so an accidental refresh puts you right back where you were.
@@ -102,6 +105,8 @@ All in `config.js`:
 | `HINT_PENALTY` | `0` | Points taken off a correct answer when a hint was used that turn |
 | `MIN_PLAYERS` / `MAX_PLAYERS` | `2` / `8` | Player limits |
 | `ROUND_PRESETS`, `MIN_ROUNDS`, `MAX_ROUNDS` | `5,10,15,20`, `1`, `50` | Round choices |
+| `ANSWER_SECONDS` | `15` | Length of the speaking countdown (`0` = no countdown, just "speak now") |
+| `ANSWER_ALERT` | `true` | Beep + vibrate when the answer time is up |
 | `ALLOW_HOST_ANSWER_PEEK` | `true` | Show the host-only answer button in the hint popup |
 
 ## Replace the artwork
@@ -127,6 +132,7 @@ turns.js            turn order and round tracking
 game.js             game state, hint/submit/undo/next, save & restore
 synth.js            Web Audio fallback voices (used only if a file can't play)
 sound.js            the three sound slots: play, 5-second limit, restart
+answer-timer.js     the host-judged "say it out loud" countdown (never auto-scores)
 themes.js           applies the era theme and draws the banner artwork
 ui.js               menu, gameplay, popups and results screens
 main.js             start-up

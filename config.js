@@ -15,6 +15,12 @@
     EXCLUSIVE_PLAYBACK: true,       // true: starting one sound stops the others. false: they may overlap.
     USE_SYNTH_FALLBACK: true,       // If an audio file is missing/blocked, play a Web Audio tone instead.
 
+    // ---------- ANSWER TIME (host-judged) ----------
+    // The host taps ANSWER: sounds stop and the player speaks their guess out loud. The host then taps
+    // CORRECT ANSWER or WRONG — the game never scores anything by itself.
+    ANSWER_SECONDS: 15,             // length of the speaking window (0 = no countdown, just "speak now")
+    ANSWER_ALERT: true,             // beep + vibrate when the time is up
+
     // >>> REPLACE PLACEHOLDER SOUNDS HERE (or drop your own files over these names) <<<
     // Default files used by every question that doesn't define its own `sounds` array.
     // Keep the names sound-1 / sound-2 / sound-3. Any browser-playable format works (.wav .mp3 .m4a .ogg).

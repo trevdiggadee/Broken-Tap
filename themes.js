@@ -138,10 +138,11 @@
   }
 
   /** Draw the era banner on the gameplay screen. */
-  function renderArt(gen, container) {
+  function renderArt(gen, container, idPrefix) {
     if (!container) return;
     const draw = ART[gen.theme] || ART.genx;
-    container.innerHTML = draw();
+    // SVG gradient ids must be unique per page, so the menu copy gets its own prefix
+    container.innerHTML = idPrefix ? draw().replace(/art-/g, idPrefix + 'art-') : draw();
     if (gen.artwork) {
       const img = document.createElement('img');
       img.className = 'era-art-img';

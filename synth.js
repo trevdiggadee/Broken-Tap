@@ -107,5 +107,20 @@
     };
   }
 
-  NTE.Synth = { getContext: getContext, play: play, voices: voices };
+  /** Short UI beep (used for the answer-timer alert). Safe to call when audio is unavailable. */
+  function beep(freq, ms, delayMs) {
+    const c = getContext();
+    if (!c) return;
+    const t0 = c.currentTime + (delayMs || 0) / 1000;
+    const o = c.createOscillator(), gn = c.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.linearRampToValueAtTime(0.35, t0 + 0.02);
+    gn.gain.exponentialRampToValueAtTime(0.001, t0 + ms / 1000);
+    o.connect(gn); gn.connect(c.destination);
+    o.start(t0); o.stop(t0 + ms / 1000 + 0.05);
+  }
+
+  NTE.Synth = { getContext: getContext, play: play, voices: voices, beep: beep };
 })(typeof window !== 'undefined' ? window : globalThis);

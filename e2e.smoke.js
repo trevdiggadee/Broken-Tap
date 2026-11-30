@@ -157,6 +157,21 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.click('#btn-next');
   ok((await page.textContent('#turn-name')) === "JOE'S TURN", 'Joe next');
 
+  // ---- host-judged answer window (never auto-scores) ----
+  await page.evaluate(() => { NTE.CONFIG.ANSWER_SECONDS = 2; });
+  await page.click('.sound-btn[data-sound="0"]');
+  await page.click('#btn-answer');
+  ok(await page.locator('#answer-overlay').isVisible(), 'answer overlay shown');
+  ok(await page.locator('.sound-btn.playing').count() === 0, 'answer stops all sounds');
+  await page.waitForTimeout(2600);
+  ok((await page.textContent('#ao-title')).includes('TIME'), 'time up message');
+  ok(await page.locator('#modal-result').isHidden(), 'time up does not auto-score');
+  ok((await page.textContent('#score-label')) === 'SCORE 0', 'score unchanged after time up');
+  await page.click('.sound-btn[data-sound="1"]');
+  ok(await page.locator('#answer-overlay').isHidden(), 'tapping a sound cancels answering');
+  await page.click('#btn-answer'); await page.click('#btn-answer');
+  ok(await page.locator('#answer-overlay').isHidden(), 'Cancel button ends answering');
+
   // ---- refresh keeps the game ----
   await page.reload();
   await page.waitForSelector('#screen-game:not([hidden])');
