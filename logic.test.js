@@ -16,7 +16,7 @@ globalThis.localStorage = {
   removeItem: (k) => { delete store[k]; }
 };
 
-['config.js', 'generations.js', 'questions.js', 'validation.js',
+['config.js', 'generations.js', 'questions.js', 'quotes.js', 'images.js', 'validation.js',
  'storage.js', 'scoring.js', 'turns.js', 'game.js'].forEach((f) => {
   vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 });
@@ -65,6 +65,18 @@ eq(deck.length, 12, 'one prepared turn per turn');
 ok(deck.every((q) => q.items.length === 3), 'three sounds per turn');
 ok(deck.every((q) => new Set(q.items.map((i) => i.answer)).size === 3), 'no repeated sound inside one turn');
 eq(new Set(deck.slice(0, 3).flatMap((q) => q.items.map((i) => i.answer)).concat(deck[3].items[0].answer)).size >= 9, true, 'first pass draws from the whole list');
+
+// ---- categories ----
+for (const cat of ['sounds', 'quotes', 'images']) {
+  const d = NTE.Game.buildDeck('genz', 5, cat);
+  ok(d.length === 5 && d.every((q) => q.items.length === 3 && q.items.every((i) => i.answer)), cat + ' deck built');
+  if (cat === 'quotes') ok(d.every((q) => q.items.every((i) => i.quote)), 'every quote item has its quote text');
+}
+const cg = NTE.Game.create({ generationId: 'alpha', category: 'quotes', players: ['A', 'B'], rounds: 1 });
+eq(cg.category, 'quotes', 'category stored in the game');
+eq(NTE.Game.restartSame().category, 'quotes', 'play again keeps the category');
+eq(NTE.Game.create({ generationId: 'alpha', category: 'bogus', players: ['A', 'B'], rounds: 1 }).category, 'sounds', 'unknown category falls back to sounds');
+ok(NTE.CONFIG.CATEGORIES.map((c) => c.id).join() === 'sounds,quotes,images', 'three categories configured');
 
 // ---- full 3-player, 2-round game (each turn = 3 judged sounds) ----
 let s = NTE.Game.create({ generationId: 'millennials', players: ['Ann', 'Ben', 'Cy'], rounds: 2 });

@@ -19,7 +19,7 @@
   //  MENU SETUP STATE (saved separately so names survive a refresh)
   // =====================================================================
   function defaultSetup() {
-    return { generationId: 'genx', players: [], roundsChoice: CFG.DEFAULT_ROUNDS, customRounds: '' };
+    return { generationId: 'genx', category: CFG.DEFAULT_CATEGORY, players: [], roundsChoice: CFG.DEFAULT_ROUNDS, customRounds: '' };
   }
 
   function loadSetup() {
@@ -27,6 +27,7 @@
     const s = NTE.Storage.load(SETUP_KEY);
     if (!s || typeof s !== 'object') return base;
     if (NTE.getGeneration(s.generationId)) base.generationId = s.generationId;
+    base.category = Game.validCategory(s.category);
     if (Array.isArray(s.players)) {
       s.players.forEach(function (n) {              // keep only valid, distinct names (older saves may hold blanks)
         const name = Validate.cleanName(n);
@@ -146,6 +147,7 @@
   function showMenu() {
     NTE.Themes.apply(NTE.getGeneration(setup.generationId));
     renderGenerations();
+    renderCategories();
     renderPlayers();
     renderRounds();
     clearErrors();
@@ -164,6 +166,33 @@
   }
 
   // ----- generations -----
+  const catOf = function (id) { return CFG.CATEGORIES.filter(function (c) { return c.id === id; })[0] || CFG.CATEGORIES[0]; };
+
+  /** Category chooser under the eras: Sounds / Quotes / Images. */
+  function renderCategories() {
+    const row = $('#cat-row');
+    row.textContent = '';
+    CFG.CATEGORIES.forEach(function (c) {
+      const selected = c.id === setup.category;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-btn' + (selected ? ' selected' : '');
+      btn.dataset.cat = c.id;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(selected));
+      const ico = document.createElement('span'); ico.className = 'cat-ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = c.icon;
+      const lbl = document.createElement('span'); lbl.textContent = c.label;
+      btn.append(ico, lbl);
+      btn.addEventListener('click', function () {
+        setup.category = c.id;
+        saveSetup();
+        renderCategories();
+        updateStartSub();
+      });
+      row.appendChild(btn);
+    });
+  }
+
   function renderGenerations() {
     const grid = $('#gen-grid');
     grid.textContent = '';
@@ -312,7 +341,7 @@
     if (!sub) return;
     if (!r.ok) { sub.textContent = ''; return; }
     const gen = NTE.getGeneration(setup.generationId);
-    sub.textContent = setup.players.length + (setup.players.length === 1 ? ' player · ' : ' players · ') + r.value + ' rounds · ' + gen.short;
+    sub.textContent = setup.players.length + (setup.players.length === 1 ? ' player · ' : ' players · ') + r.value + ' rounds · ' + gen.short + ' · ' + catOf(setup.category).label;
   }
 
   function renderRoundsSummary() {
@@ -343,7 +372,7 @@
     }
 
     try {
-      Game.create({ generationId: setup.generationId, players: pv.clean, rounds: rv.value });
+      Game.create({ generationId: setup.generationId, category: setup.category, players: pv.clean, rounds: rv.value });
     } catch (err) {
       showError('#form-error', err.message || 'Could not start the game');
       return;
@@ -392,8 +421,16 @@
     $('#round-label').textContent = 'ROUND ' + Turns.round(s) + ' / ' + s.rounds;
     $('#score-label').textContent = 'SCORE ' + player.score;
 
+    const cat = catOf(s.category);
+    $('#screen-game').dataset.cat = cat.id;
+    $('#listen-heading').textContent = cat.heading;
     NTE.Sound.setSources(Game.soundSources());
-    $$('.sound-row').forEach(function (row, i) { row.classList.remove('played'); paintSound(i, false); });
+    $$('.sound-row').forEach(function (row, i) {
+      $('.sound-name', row).textContent = cat.unit + ' ' + (i + 1);
+      $$('.judge', row).forEach(function (j) { j.setAttribute('aria-label', cat.unit + ' ' + (i + 1) + ': ' + (j.dataset.judge === 'correct' ? 'correct' : 'incorrect')); });
+      row.classList.remove('played');
+      paintSound(i, false);
+    });
     renderBoard();
 
     if (s.phase === 'result') showResultModal(); else closeModal('modal-result');
@@ -431,7 +468,8 @@
     } else if (verdict) {
       stateEl.textContent = verdict === 'correct' ? 'CORRECT ✔' : 'INCORRECT ✖';
     } else {
-      stateEl.textContent = row.classList.contains('played') ? 'TAP TO REPLAY' : 'TAP TO PLAY';
+      const c = catOf(s.category);
+      stateEl.textContent = row.classList.contains('played') ? (c.id === 'sounds' ? 'TAP TO REPLAY' : 'TAP TO SHOW AGAIN') : c.idle;
     }
     btn.setAttribute('aria-pressed', String(!!playing));
     btn.disabled = !!verdict || s.phase !== 'turn';
@@ -452,6 +490,12 @@
     if (!s || s.phase !== 'turn' || s.judged[i] !== null) return;
     NTE.AnswerTimer.cancel();                         // replaying / switching sounds ends any answer window
     try { NTE.Synth.getContext(); } catch (e) {}      // unlock audio inside this tap so ticks and jingles can play later
+    if (s.category !== 'sounds') {                    // quote / image: show it to the player and start the countdown right away
+      rowOf(i).classList.add('played');
+      showContent(i);
+      beginAnswer(i);
+      return;
+    }
     seq = { index: i, phase: 'starting' };
     NTE.Sound.play(i);
     if (seq && seq.index === i && seq.phase === 'starting') {
@@ -469,8 +513,43 @@
 
   function beginAnswer(i) {
     seq = { index: i, phase: 'answer' };
+    paintAnswer.alerted = false; lastTickSecond = null;
     paintSound(i, false);
-    NTE.AnswerTimer.start({ isPaused: function () { return modalStack.length > 0; } });
+    // the countdown pauses while a popup is open — except the quote/image view, where the player is answering
+    NTE.AnswerTimer.start({ isPaused: function () { return modalStack.some(function (e) { return e.id !== 'modal-content'; }); } });
+  }
+
+  // ----- quote / image view (what the player sees; never shows the answer) -----
+  function imageSrc(item, gen, i) {
+    if (item.image) return item.image;
+    const h = (gen.id.length * 53 + i * 70) % 360;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="hsl(' + h + ',70%,48%)"/><stop offset="1" stop-color="hsl(' + ((h + 70) % 360) + ',70%,28%)"/></linearGradient></defs>' +
+      '<rect width="400" height="300" fill="url(#g)"/><text x="200" y="170" font-size="110" text-anchor="middle">' + gen.emoji + '</text>' +
+      '<text x="200" y="262" font-size="20" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700">PLACEHOLDER IMAGE ' + (i + 1) + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function showContent(i) {
+    const s = Game.get();
+    const cat = catOf(s.category);
+    const item = Game.currentQuestion().items[i];
+    $('#cv-title').textContent = cat.unit + ' ' + (i + 1) + ' · ' + Turns.currentPlayer(s).name.toUpperCase();
+    const body = $('#cv-body');
+    body.textContent = '';
+    if (cat.id === 'quotes') {
+      const q = document.createElement('blockquote'); q.className = 'cv-quote'; q.textContent = item.quote;
+      body.appendChild(q);
+    } else {
+      const img = document.createElement('img'); img.className = 'cv-img'; img.alt = 'Image ' + (i + 1) + ' to guess';
+      img.src = imageSrc(item, NTE.getGeneration(s.generationId), i);
+      body.appendChild(img);
+    }
+    const card = $('.cv-card');
+    card.classList.remove('ended', 'low');
+    $('#cv-count').textContent = '';
+    $('#cv-fill').style.width = '100%';
+    openModal('modal-content', '#btn-cv-close');
   }
 
   function bindSoundButtons() {
@@ -534,28 +613,36 @@
     if (!v) {
       ov.hidden = true; ov.classList.remove('low', 'ended');
       lastTickSecond = null;
+      closeModal('modal-content');
       paintAllRows();
       return;
     }
     const s = Game.get();
     const name = s ? Turns.currentPlayer(s).name : '';
     const idx = seq ? seq.index : 0;
-    const wasHidden = ov.hidden;
-    ov.hidden = false;
     const ended = v.phase === 'ended';
-    ov.classList.toggle('ended', ended);
-    ov.classList.toggle('low', !ended && v.timed && v.seconds <= 3);
-    $('#ao-title').textContent = ended ? "TIME'S UP!" : name + ', ANSWER NOW!';
-    $('#ao-sub').textContent = ended ? 'Host: tap ✔ or ✖ on sound ' + (idx + 1) : 'Sound ' + (idx + 1) + ' · say it out loud';
-    $('#ao-count').textContent = v.timed ? (ended ? '0' : String(v.seconds)) : '🎤';
-    $('#ao-fill').style.width = (v.fraction * 100) + '%';
+    const cat = catOf(s ? s.category : 'sounds');
+    if (cat.id === 'sounds') {
+      ov.hidden = false;
+      ov.classList.toggle('ended', ended);
+      ov.classList.toggle('low', !ended && v.timed && v.seconds <= 3);
+      $('#ao-title').textContent = ended ? "TIME'S UP!" : name + ', ANSWER NOW!';
+      $('#ao-sub').textContent = ended ? 'Host: tap ✔ or ✖ on sound ' + (idx + 1) : 'Sound ' + (idx + 1) + ' · say it out loud';
+      $('#ao-count').textContent = v.timed ? (ended ? '0' : String(v.seconds)) : '🎤';
+      $('#ao-fill').style.width = (v.fraction * 100) + '%';
+    } else {
+      const card = $('.cv-card');
+      card.classList.toggle('ended', ended);
+      card.classList.toggle('low', !ended && v.timed && v.seconds <= 3);
+      $('#cv-count').textContent = ended ? "TIME'S UP!" : (v.timed ? name + ', answer now! · ' + v.seconds + 's' : name + ', answer now!');
+      $('#cv-fill').style.width = (v.fraction * 100) + '%';
+    }
     const row = rowOf(idx);
     if (row) {
       row.classList.add('answering');
       $('.sound-state', row).textContent = ended ? "TIME'S UP · JUDGE IT" : 'ANSWER · ' + (v.timed ? v.seconds + 's' : 'NOW');
       // judging is allowed as soon as the clip has played, even while the countdown runs
     }
-    if (wasHidden) { paintAnswer.alerted = false; lastTickSecond = null; }
     if (!ended && v.timed && v.seconds !== lastTickSecond) {
       lastTickSecond = v.seconds;
       if (CFG.ANSWER_TICK) { try { NTE.Synth.tick(v.seconds <= 3); } catch (e) {} }
@@ -588,7 +675,7 @@
       const li = document.createElement('li');
       li.className = j === 'correct' ? 'ok' : 'bad';
       const mark = document.createElement('span'); mark.className = 'rl-mark'; mark.textContent = j === 'correct' ? '✔' : '✖';
-      const txt = document.createElement('span'); txt.textContent = 'Sound ' + (i + 1) + ': ' + q.items[i].answer;
+      const txt = document.createElement('span'); txt.textContent = catOf(s.category).unit.charAt(0) + catOf(s.category).unit.slice(1).toLowerCase() + ' ' + (i + 1) + ': ' + q.items[i].answer;
       li.append(mark, txt);
       list.appendChild(li);
     });
@@ -743,6 +830,7 @@
 
     // menu
     $('#setup-form').addEventListener('submit', onStart);
+    $('#btn-cv-close').addEventListener('click', function () { NTE.AnswerTimer.cancel(); });
     $('#btn-add-player').addEventListener('click', addPlayer);
     $('#player-input').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); addPlayer(); }            // Enter adds the name (never submits the form)

@@ -24,10 +24,11 @@
       <form id="setup-form" novalidate autocomplete="off">
         <div id="gen-grid" class="gen-grid" role="radiogroup" aria-label="Pick your era"></div>
 
+        <div id="cat-row" class="cat-row" role="radiogroup" aria-label="Category"></div>
+
         <section class="sec sec-players" aria-labelledby="h-players">
           <div class="sec-head">
             <h2 id="h-players" class="plate"><span aria-hidden="true">👥</span> Players <span id="player-count" class="count"></span></h2>
-            <p class="players-hint">Tap a circle to edit</p>
           </div>
           <div class="name-pill add-pill">
             <input id="player-input" class="input" type="text" maxlength="24" placeholder="Type a name, then tap ＋"
@@ -86,7 +87,7 @@
         </div>
       </div>
 
-      <h3 class="listen-heading">LISTEN TO THE SOUNDS</h3>
+      <h3 id="listen-heading" class="listen-heading">LISTEN TO THE SOUNDS</h3>
 
       <!-- three sounds: each row = play button (with host-only answer) + wrong / correct buttons -->
       <div id="sound-list" class="sound-list">
@@ -172,6 +173,17 @@
     </div>
   </div>
 
+  <!-- shown to the player for a Quotes / Images turn: the content + the answer countdown (the answer is never shown here) -->
+  <div id="modal-content" class="modal modal-content" role="dialog" aria-modal="true" aria-labelledby="cv-title" hidden>
+    <div class="cv-card">
+      <p id="cv-title" class="cv-title"></p>
+      <div id="cv-body" class="cv-body"></div>
+      <p id="cv-count" class="cv-count" role="timer" aria-live="polite"></p>
+      <span class="cv-bar" aria-hidden="true"><span id="cv-fill" class="cv-fill"></span></span>
+      <button type="button" id="btn-cv-close" class="btn btn-primary" data-autofocus>Done — host judges</button>
+    </div>
+  </div>
+
   <div id="modal-menu" class="modal" role="dialog" aria-modal="true" aria-labelledby="menu-title" data-dismiss="true" hidden>
     <div class="modal-card">
       <h2 id="menu-title" class="modal-title">☰ GAME MENU</h2>
@@ -198,6 +210,8 @@
   <script src="config.js"></script>
   <script src="generations.js"></script>
   <script src="questions.js"></script>
+  <script src="quotes.js"></script>
+  <script src="images.js"></script>
   <script src="validation.js"></script>
   <script src="storage.js"></script>
   <script src="scoring.js"></script>

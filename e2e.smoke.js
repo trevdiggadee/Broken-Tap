@@ -322,6 +322,65 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   ok((await page.textContent('#results-winner')).includes('&'), 'both names shown for tie');
   await page.screenshot({ path: path.join(shotDir, '06-tie.png'), fullPage: true });
 
+  // ---- categories: Sounds / Quotes / Images ----
+  async function judgeTurnView(verdicts) {
+    for (let k = 0; k < 3; k++) {
+      await page.click('.sound-btn[data-sound="' + k + '"]');
+      if (await page.locator('#modal-content').isVisible()) await page.click('#btn-cv-close');
+      await page.click('.judge[data-sound="' + k + '"][data-judge="' + verdicts[k] + '"]');
+    }
+    await page.waitForSelector('#modal-result:not([hidden])');
+  }
+  await page.click('#btn-main-menu');
+  ok(await page.locator('.cat-btn').count() === 3, 'three categories under the eras');
+  ok((await page.locator('.cat-btn').allTextContents()).map((t) => t.trim()).join('|').includes('Sounds') && await page.locator('.cat-btn.selected').count() === 1, 'Sounds selected by default');
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('.cat-btn.selected')).boxShadow.includes('rgba(255, 200, 40')), 'selected category glows');
+  await page.click('.cat-btn[data-cat="quotes"]');
+  await page.reload();
+  ok(await page.locator('.cat-btn[data-cat="quotes"].selected').count() === 1, 'category remembered after refresh');
+  await page.evaluate(() => { NTE.CONFIG.ANSWER_SECONDS = 2; });
+  await page.click('#btn-start');
+  await page.waitForSelector('#screen-game:not([hidden])');
+  ok((await page.textContent('#listen-heading')) === 'READ THE QUOTES', 'quotes heading');
+  ok((await page.textContent('.sound-row[data-row="0"] .sound-name')) === 'QUOTE 1', 'rows named QUOTE n');
+  const qAnswer = (await page.textContent('.sound-row[data-row="0"] .sound-answer')).replace('🔑', '').trim();
+  ok(qAnswer.includes('Quote'), 'host sees the quote answer on the row: ' + qAnswer);
+  await page.click('.sound-btn[data-sound="0"]');
+  ok(await page.locator('#modal-content').isVisible(), 'tapping a quote shows it to the player');
+  const qShown = await page.textContent('#cv-body');
+  ok(qShown.includes('Placeholder quote') && !qShown.includes(qAnswer) && !(await page.textContent('#modal-content')).includes(qAnswer), 'quote shown, answer hidden from the player');
+  ok((await page.textContent('#cv-count')).includes('answer now'), 'countdown shown with the quote');
+  await page.screenshot({ path: path.join(shotDir, '07-quote.png') });
+  await page.waitForTimeout(2600);
+  ok((await page.textContent('#cv-count')).includes("TIME'S UP") && (await page.textContent('#score-label')) === 'SCORE 0', 'time up on a quote never scores');
+  await page.click('#btn-cv-close');
+  ok(await page.locator('#modal-content').isHidden() && await page.locator('.sound-row[data-row="0"] .judge:enabled').count() === 2, 'Done closes the view and unlocks the host buttons');
+  await page.click('.judge[data-sound="0"][data-judge="correct"]');
+  await page.click('.sound-btn[data-sound="1"]'); await page.click('#btn-cv-close'); await page.click('.judge[data-sound="1"][data-judge="incorrect"]');
+  await page.click('.sound-btn[data-sound="2"]'); await page.click('#btn-cv-close'); await page.click('.judge[data-sound="2"][data-judge="correct"]');
+  await page.waitForSelector('#modal-result:not([hidden])');
+  ok((await page.textContent('#result-badge')).startsWith('2 / 3') && (await page.locator('#result-list li').first().textContent()).includes('Quote 1'), 'quote turn summary');
+  await page.click('#btn-next');
+  await judgeTurnView(['correct', 'correct', 'correct']); await page.click('#btn-next');
+  await page.waitForSelector('#screen-results:not([hidden])');
+  await page.click('#btn-main-menu');
+  await page.click('.cat-btn[data-cat="images"]');
+  await page.click('#btn-start');
+  await page.waitForSelector('#screen-game:not([hidden])');
+  ok((await page.textContent('#listen-heading')) === 'LOOK AT THE IMAGES' && (await page.textContent('.sound-row[data-row="2"] .sound-name')) === 'IMAGE 3', 'images heading and rows');
+  await page.click('.sound-btn[data-sound="0"]');
+  await page.waitForSelector('#cv-body img.cv-img');
+  ok(await page.evaluate(() => { const i = document.querySelector('.cv-img'); return i.complete && i.naturalWidth > 0; }), 'placeholder image renders');
+  await page.screenshot({ path: path.join(shotDir, '08-image.png') });
+  await page.click('#btn-cv-close');
+  await page.click('.judge[data-sound="0"][data-judge="correct"]');
+  for (const k of [1, 2]) { await page.click('.sound-btn[data-sound="' + k + '"]'); await page.click('#btn-cv-close'); await page.click('.judge[data-sound="' + k + '"][data-judge="incorrect"]'); }
+  await page.waitForSelector('#modal-result:not([hidden])');
+  await page.click('#btn-next');
+  await judgeTurnView(['incorrect', 'incorrect', 'incorrect']); await page.click('#btn-next');
+  await page.waitForSelector('#screen-results:not([hidden])');
+  await page.evaluate(() => { NTE.CONFIG.ANSWER_SECONDS = 10; });
+
   // ---- reset all ----
   await page.click('#btn-main-menu');
   await page.click('#btn-reset-all');

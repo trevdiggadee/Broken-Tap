@@ -15,6 +15,14 @@
     EXCLUSIVE_PLAYBACK: true,       // true: starting one sound stops the others. false: they may overlap.
     USE_SYNTH_FALLBACK: true,       // If an audio file is missing/blocked, play a Web Audio tone instead.
 
+    // ---------- CATEGORIES (what each turn shows) ----------
+    CATEGORIES: [
+      { id: 'sounds', label: 'Sounds', icon: '🔊', unit: 'SOUND', heading: 'LISTEN TO THE SOUNDS', idle: 'TAP TO PLAY' },
+      { id: 'quotes', label: 'Quotes', icon: '💬', unit: 'QUOTE', heading: 'READ THE QUOTES', idle: 'TAP TO SHOW' },
+      { id: 'images', label: 'Images', icon: '🖼️', unit: 'IMAGE', heading: 'LOOK AT THE IMAGES', idle: 'TAP TO SHOW' }
+    ],
+    DEFAULT_CATEGORY: 'sounds',
+
     // ---------- ANSWER TIME (host-judged) ----------
     // The host taps ANSWER: sounds stop and the player speaks their guess out loud. The host then taps
     // CORRECT ANSWER or WRONG — the game never scores anything by itself.

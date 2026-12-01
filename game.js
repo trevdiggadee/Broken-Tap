@@ -7,9 +7,10 @@
  * state = {
  *   v, status: 'playing' | 'finished',
  *   phase: 'turn' | 'result',          // 'result' = all three sounds judged, waiting for "Next player"
- *   generationId, rounds, turnIndex,   // turnIndex counts every turn across all players (0-based)
+ *   generationId, category,            // category: 'sounds' | 'quotes' | 'images'
+ *   rounds, turnIndex,   // turnIndex counts every turn across all players (0-based)
  *   players: [{ id, name, score, correct, incorrect, hints }],     // hints is legacy and always 0
- *   questions: [{ items: [{ answer, hint, sound } x3] }],          // one prepared turn per (round x player)
+ *   questions: [{ items: [{ answer, hint, sound, quote, image } x3] }],          // one prepared turn per (round x player)
  *   judged: [null|'correct'|'incorrect' x3],                       // this turn's verdicts per sound
  *   order: [soundIndex, ...],                                      // order judged (for undo)
  *   lastResult: { turnIndex, playerId, correct, points } | null    // set when the turn is complete
@@ -34,16 +35,21 @@
   }
 
   function normaliseItem(q) {
-    return { answer: String(q.answer), hint: String(q.hint || ''), sound: (typeof q.sound === 'string' && q.sound) ? q.sound : null };
+    const str = function (v) { return (typeof v === 'string' && v) ? v : null; };
+    return { answer: String(q.answer), hint: String(q.hint || ''), sound: str(q.sound), quote: str(q.quote), image: str(q.image) };
   }
 
   /**
    * Build `turns` turns for a generation. Each turn holds SOUND_COUNT different items drawn from the
    * era's list; the list is reshuffled and reused when it runs out (never repeating inside one turn).
    */
-  function buildDeck(generationId, turns) {
-    const pool = (NTE.QUESTIONS[generationId] || []).filter(function (q) { return q && q.answer; });
-    if (!pool.length) throw new Error('No sounds found for "' + generationId + '" in questions.js');
+  function poolFor(category) { return category === 'quotes' ? NTE.QUOTES : category === 'images' ? NTE.IMAGES : NTE.QUESTIONS; }
+  function validCategory(c) { return CFG.CATEGORIES.some(function (x) { return x.id === c; }) ? c : CFG.DEFAULT_CATEGORY; }
+
+  function buildDeck(generationId, turns, category) {
+    const cat = validCategory(category);
+    const pool = ((poolFor(cat) || {})[generationId] || []).filter(function (q) { return q && q.answer && (cat !== 'quotes' || q.quote); });
+    if (!pool.length) throw new Error('No ' + cat + ' found for "' + generationId + '" — check the ' + (cat === 'sounds' ? 'questions' : cat) + '.js file');
     const per = CFG.SOUND_COUNT;
     const deck = [];
     let bag = [];
@@ -59,7 +65,7 @@
         item.src = cand;
         items.push(item);
       }
-      deck.push({ items: items.map(function (it) { return { answer: it.answer, hint: it.hint, sound: it.sound }; }) });
+      deck.push({ items: items.map(function (it) { return { answer: it.answer, hint: it.hint, sound: it.sound, quote: it.quote, image: it.image }; }) });
     }
     return deck;
   }
@@ -88,7 +94,7 @@
 
   function load() {
     const saved = NTE.Storage.load(KEY);
-    if (isValidState(saved)) { state = saved; return state; }
+    if (isValidState(saved)) { state = saved; state.category = validCategory(state.category); return state; }
     if (saved) NTE.Storage.remove(KEY);
     state = null;
     return null;
@@ -100,7 +106,7 @@
   function blankJudged() { const a = []; for (let i = 0; i < CFG.SOUND_COUNT; i++) a.push(null); return a; }
 
   // ---------- lifecycle ----------
-  /** Start a new game. opts = { generationId, players: [names], rounds }. Throws on invalid input. */
+  /** Start a new game. opts = { generationId, category, players: [names], rounds }. Throws on invalid input. */
   function create(opts) {
     if (!NTE.getGeneration(opts.generationId)) throw new Error('Pick a generation');
     const pv = NTE.Validate.playerNames(opts.players || []);
@@ -113,12 +119,13 @@
       status: 'playing',
       phase: 'turn',
       generationId: opts.generationId,
+      category: validCategory(opts.category),
       rounds: rv.value,
       turnIndex: 0,
       players: pv.clean.map(function (name, i) {
         return { id: 'p' + i, name: name, score: 0, correct: 0, incorrect: 0, hints: 0 };
       }),
-      questions: buildDeck(opts.generationId, rv.value * pv.clean.length),
+      questions: buildDeck(opts.generationId, rv.value * pv.clean.length, opts.category),
       judged: blankJudged(),
       order: [],
       lastResult: null
@@ -132,6 +139,7 @@
     if (!state) return null;
     return create({
       generationId: state.generationId,
+      category: state.category,
       players: state.players.map(function (p) { return p.name; }),
       rounds: state.rounds
     });
@@ -209,6 +217,6 @@
     create: create, restartSame: restartSame, load: load, clear: clear, get: get,
     currentQuestion: currentQuestion, soundSources: soundSources,
     judge: judge, undo: undo, next: next,
-    buildDeck: buildDeck
+    buildDeck: buildDeck, validCategory: validCategory
   };
 })(typeof window !== 'undefined' ? window : globalThis);

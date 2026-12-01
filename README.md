@@ -26,15 +26,19 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
    the selected card glows gold). Type a player name in the long name box and tap **＋** (or press Enter) — each
    player appears below as a coloured circle with their first letter. **Tap a circle to rename or remove that
    player.** Add at least two players (up to 8). Choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in
-   the Custom box (the chosen rounds glow too), then tap **START GAME**.
-2. **Gameplay** — the host holds the device; the players guess out loud. Each turn the current player hears
-   **three sounds**. The screen shows whose turn it is, the round, a scoreboard strip and a progress bar.
-   For every sound there is one row:
-   - **SOUND 1 / 2 / 3** button — plays the clip (5 seconds). When it ends, a **countdown with ticking** starts
-     (default 10 s) so the player can say their answer with nothing playing. Tap another sound to skip ahead.
-   - **🔑 answer** — the correct answer, shown on the row for the host.
-   - **✖ / ✔** — the host taps ✖ (incorrect) or ✔ (correct) after hearing the guess; each plays its own
-     jingle. A ✔ is worth 1 point. They unlock once the sound has been played, and each sound can be judged once.
+   the Custom box (the chosen rounds glow too). Under the eras pick a **category**: **Sounds**, **Quotes** or **Images**.
+   Then tap **START GAME**.
+2. **Gameplay** — the host holds the device; the players guess out loud. Each turn the current player gets
+   **three items** from the chosen category. The screen shows whose turn it is, the round, a scoreboard strip and a
+   progress bar. For every item there is one row:
+   - **SOUND / QUOTE / IMAGE n** button.
+     - *Sounds:* plays the clip (5 seconds). When it ends, a **countdown with ticking** starts (default 10 s).
+     - *Quotes / Images:* the quote or picture fills the screen for the player and the same countdown starts
+       straight away. The answer is never shown there. When the player has answered (or time is up) the host taps
+       **Done — host judges**.
+   - **🔑 answer** — the correct answer, shown on the row for the host only.
+   - **✖ / ✔** — the host taps ✖ (incorrect) or ✔ (correct); each plays its own jingle. A ✔ is worth 1 point.
+     They unlock once the item has been played/shown, and each item can be judged once.
    - Nothing is scored automatically — when time runs out you get a "TIME'S UP" buzz, and the host still decides.
    - **☰ Menu** (top right, the only other button) — scoreboard, restart, quit, reset saved data.
 3. After the third sound is judged, a summary shows the three answers with ✔ / ✖ and the points earned. Tap
@@ -74,7 +78,7 @@ Notes
   buttons never go silent. Turn that off with `USE_SYNTH_FALLBACK: false`.
 - `EXCLUSIVE_PLAYBACK: true` means starting one sound stops the others; set it to `false` to let them overlap.
 
-## Add or edit sounds and answers
+## Add or edit sounds, quotes, images and answers
 
 Open **`questions.js`**. There is one list per generation (`silent`, `boomers`, `genx`, `millennials`,
 `genz`, `alpha`). **Each entry is one sound and its answer.** Add an entry to any list:
@@ -89,6 +93,15 @@ Open **`questions.js`**. There is one list per generation (`silent`, `boomers`, 
 A turn plays three sounds, so every turn draws three different entries from the era's list (shuffled). Each
 list has 10 placeholders; if a game needs more sounds than you have, the list is reshuffled and reused, so add
 as many as you like.
+
+### Quotes and images
+
+- **`quotes.js`** — `{ quote: 'I\'ll be back.', answer: 'The Terminator (1984)' }`. The quote is shown to the player;
+  the answer only to the host.
+- **`images.js`** — `{ image: 'gen-x-walkman.jpg', answer: 'Sony Walkman' }`. Put the picture file in this same folder.
+  Leave `image` out and a coloured placeholder picture is drawn instead.
+
+Each has one list per generation with 10 placeholders. A turn shows three different entries.
 
 ## Change the rules
 
