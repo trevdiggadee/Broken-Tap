@@ -19,7 +19,7 @@
   //  MENU SETUP STATE (saved separately so names survive a refresh)
   // =====================================================================
   function defaultSetup() {
-    return { generationId: 'genx', players: ['', ''], roundsChoice: CFG.DEFAULT_ROUNDS, customRounds: '' };
+    return { generationId: 'genx', players: [], roundsChoice: CFG.DEFAULT_ROUNDS, customRounds: '' };
   }
 
   function loadSetup() {
@@ -27,8 +27,11 @@
     const s = NTE.Storage.load(SETUP_KEY);
     if (!s || typeof s !== 'object') return base;
     if (NTE.getGeneration(s.generationId)) base.generationId = s.generationId;
-    if (Array.isArray(s.players) && s.players.length >= CFG.MIN_PLAYERS && s.players.length <= CFG.MAX_PLAYERS) {
-      base.players = s.players.map(function (n) { return String(n == null ? '' : n).slice(0, CFG.MAX_NAME_LENGTH + 10); });
+    if (Array.isArray(s.players)) {
+      s.players.forEach(function (n) {              // keep only valid, distinct names (older saves may hold blanks)
+        const name = Validate.cleanName(n);
+        if (base.players.length < CFG.MAX_PLAYERS && !Validate.singleName(name, base.players, -1)) base.players.push(name);
+      });
     }
     if (s.roundsChoice === 'custom' || CFG.ROUND_PRESETS.indexOf(s.roundsChoice) !== -1) base.roundsChoice = s.roundsChoice;
     if (typeof s.customRounds === 'string') base.customRounds = s.customRounds.replace(/\D/g, '').slice(0, 2);
@@ -151,7 +154,7 @@
 
   function clearErrors() {
     ['#player-error', '#rounds-error', '#form-error'].forEach(function (s) { const el = $(s); el.hidden = true; el.textContent = ''; });
-    $$('.player-row').forEach(function (row) { setRowError(row, null); });
+    $('#player-input').removeAttribute('aria-invalid');
   }
 
   function showError(sel, msg) {
@@ -191,82 +194,84 @@
     });
   }
 
-  // ----- players -----
-  function setRowError(row, msg) {
-    const input = $('input', row);
-    const err = $('.field-error', row);
-    input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    row.classList.toggle('invalid', !!msg);
-    err.textContent = msg || '';
-    err.hidden = !msg;
-  }
+  // ----- players: one name box + a row of coloured circles (tap a circle to edit) -----
+  function hueFor(i) { return (i * 47 + 200) % 360; }
 
   function renderPlayers() {
     const list = $('#player-list');
     list.textContent = '';
     setup.players.forEach(function (name, i) {
       const li = document.createElement('li');
-      li.className = 'player-row';
-      const badge = document.createElement('span'); badge.className = 'player-badge'; badge.setAttribute('aria-hidden', 'true');
-      badge.style.setProperty('--h', String((i * 47 + 200) % 360));
-      paintBadge(badge, name, i);
-      const input = document.createElement('input');
-      input.type = 'text'; input.className = 'input'; input.value = name;
-      input.maxLength = CFG.MAX_NAME_LENGTH + 4;     // validation reports the exact limit
-      input.placeholder = 'Player ' + (i + 1);
-      input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
-      input.setAttribute('autocomplete', 'off');
-      input.setAttribute('autocapitalize', 'words');
-      input.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();                                   // Enter = next player field (or close the keyboard)
-        const inputs = $$('.player-row input');
-        const next = inputs[inputs.indexOf ? inputs.indexOf(input) + 1 : i + 1];
-        if (next) next.focus(); else input.blur();
-      });
-      input.addEventListener('input', function () {
-        setup.players[i] = input.value;
-        paintBadge(badge, input.value, i);
-        saveSetup();
-        if (li.classList.contains('invalid')) setRowError(li, null);
-        showError('#player-error', '');
-      });
-      const remove = document.createElement('button');
-      remove.type = 'button'; remove.className = 'icon-btn';
-      remove.setAttribute('aria-label', 'Remove player ' + (i + 1));
-      remove.textContent = '✕';
-      remove.disabled = setup.players.length <= CFG.MIN_PLAYERS;
-      remove.addEventListener('click', function () {
-        if (setup.players.length <= CFG.MIN_PLAYERS) return;
-        setup.players.splice(i, 1);
-        saveSetup();
-        renderPlayers();
-        renderRoundsSummary();
-      });
-      const err = document.createElement('p'); err.className = 'field-error'; err.hidden = true; err.setAttribute('role', 'alert');
-      const pill = document.createElement('div'); pill.className = 'name-pill';
-      pill.append(badge, input, remove);
-      li.append(pill, err);
+      li.className = 'player-chip';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'player-circle';
+      btn.style.setProperty('--h', String(hueFor(i)));
+      btn.textContent = Array.from(name)[0].toUpperCase();
+      btn.setAttribute('aria-label', name + ' — tap to edit or remove');
+      btn.addEventListener('click', function () { openEditPlayer(i); });
+      const label = document.createElement('span'); label.className = 'player-label'; label.textContent = name;
+      li.append(btn, label);
       list.appendChild(li);
     });
-    $('#btn-add-player').disabled = setup.players.length >= CFG.MAX_PLAYERS;
+    const full = setup.players.length >= CFG.MAX_PLAYERS;
+    $('#btn-add-player').disabled = full;
+    const input = $('#player-input');
+    input.disabled = full;
+    input.placeholder = full ? 'Player limit reached (' + CFG.MAX_PLAYERS + ')' : (setup.players.length ? 'Add another player…' : 'Type a name, then tap ＋');
     $('#player-count').textContent = setup.players.length + '/' + CFG.MAX_PLAYERS;
     renderRoundsSummary();
   }
 
-  /** Player avatar: first letter of the name (or the player number while it's empty). */
-  function paintBadge(badge, name, index) {
-    const clean = Validate.cleanName(name);
-    badge.textContent = clean ? Array.from(clean)[0].toUpperCase() : String(index + 1);
-  }
-
   function addPlayer() {
+    const input = $('#player-input');
     if (setup.players.length >= CFG.MAX_PLAYERS) return;
-    setup.players.push('');
+    const err = Validate.singleName(input.value, setup.players, -1);
+    if (err) {
+      input.setAttribute('aria-invalid', 'true');
+      showError('#player-error', err);
+      input.focus();
+      return;
+    }
+    setup.players.push(Validate.cleanName(input.value));
+    input.value = '';
+    input.removeAttribute('aria-invalid');
+    showError('#player-error', '');
     saveSetup();
     renderPlayers();
-    const inputs = $$('.player-row input');
-    inputs[inputs.length - 1].focus();
+    if (!input.disabled) input.focus();               // keep the keyboard up for the next name
+    const chips = $$('.player-chip');
+    if (chips.length) chips[chips.length - 1].scrollIntoView({ block: 'nearest' });   // newest circle stays visible
+  }
+
+  // ----- edit / remove a player (popup) -----
+  let editIndex = -1;
+
+  function openEditPlayer(i) {
+    editIndex = i;
+    $('#edit-name').value = setup.players[i];
+    showError('#edit-error', '');
+    openModal('modal-player', '#edit-name');
+    $('#edit-name').select();
+  }
+
+  function saveEditPlayer() {
+    if (editIndex < 0) return;
+    const err = Validate.singleName($('#edit-name').value, setup.players, editIndex);
+    if (err) { showError('#edit-error', err); return; }
+    setup.players[editIndex] = Validate.cleanName($('#edit-name').value);
+    editIndex = -1;
+    saveSetup();
+    closeModal('modal-player');
+    renderPlayers();
+  }
+
+  function removeEditPlayer() {
+    if (editIndex < 0) return;
+    setup.players.splice(editIndex, 1);
+    editIndex = -1;
+    saveSetup();
+    closeModal('modal-player');
+    renderPlayers();
   }
 
   // ----- rounds -----
@@ -307,7 +312,7 @@
     if (!sub) return;
     if (!r.ok) { sub.textContent = ''; return; }
     const gen = NTE.getGeneration(setup.generationId);
-    sub.textContent = setup.players.length + ' players · ' + r.value + ' rounds · ' + gen.short;
+    sub.textContent = setup.players.length + (setup.players.length === 1 ? ' player · ' : ' players · ') + r.value + ' rounds · ' + gen.short;
   }
 
   function renderRoundsSummary() {
@@ -316,6 +321,7 @@
     if (!r.ok) { el.textContent = ''; $('#start-sub').textContent = ''; return; }
     const n = setup.players.length;
     updateStartSub();
+    if (!n) { el.textContent = ''; return; }
     el.textContent = r.value + ' × ' + n + ' players = ' + (r.value * n) + ' turns';
   }
 
@@ -327,11 +333,8 @@
     const rv = selectedRounds();
     let firstBad = null;
 
-    $$('.player-row').forEach(function (row, i) {
-      setRowError(row, pv.errors[i]);
-      if (pv.errors[i] && !firstBad) firstBad = $('input', row);
-    });
-    if (pv.countError) showError('#player-error', pv.countError);
+    if (pv.countError) { showError('#player-error', pv.countError); firstBad = $('#player-input'); }
+    else if (!pv.ok) { showError('#player-error', pv.errors.filter(Boolean)[0] || 'Check the player names'); firstBad = $('#player-input'); }
     if (!rv.ok) { showError('#rounds-error', rv.error); if (!firstBad) firstBad = $('#custom-rounds'); }
 
     if (!pv.ok || !rv.ok) {
@@ -741,6 +744,15 @@
     // menu
     $('#setup-form').addEventListener('submit', onStart);
     $('#btn-add-player').addEventListener('click', addPlayer);
+    $('#player-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addPlayer(); }            // Enter adds the name (never submits the form)
+    });
+    $('#player-input').addEventListener('input', function () { $('#player-input').removeAttribute('aria-invalid'); showError('#player-error', ''); });
+    $('#edit-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveEditPlayer(); } });
+    $('#edit-name').addEventListener('input', function () { showError('#edit-error', ''); });
+    $('#btn-edit-save').addEventListener('click', saveEditPlayer);
+    $('#btn-edit-remove').addEventListener('click', removeEditPlayer);
+    $('#btn-edit-cancel').addEventListener('click', function () { editIndex = -1; closeModal('modal-player'); });
     $('#btn-reset-all').addEventListener('click', resetAllData);
     function chooseCustom() {
       if (setup.roundsChoice === 'custom') return;

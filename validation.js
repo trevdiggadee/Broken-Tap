@@ -33,6 +33,21 @@
     return { ok: ok, clean: clean, errors: errors, countError: countError };
   }
 
+  /**
+   * Validate ONE name being added/edited against the names already in the list.
+   * `others` = existing names; `ignoreIndex` = the entry being edited (so it does not clash with itself).
+   * Returns an error message, or null when the name is fine.
+   */
+  function singleName(value, others, ignoreIndex) {
+    const name = cleanName(value);
+    if (!name) return 'Enter a name';
+    if (name.length > CFG.MAX_NAME_LENGTH) return 'Max ' + CFG.MAX_NAME_LENGTH + ' characters';
+    if (/[<>\u0000-\u001f]/.test(name)) return 'Remove special characters';
+    const key = name.toLocaleLowerCase();
+    const clash = (others || []).some(function (n, i) { return i !== ignoreIndex && cleanName(n).toLocaleLowerCase() === key; });
+    return clash ? 'That name is already added' : null;
+  }
+
   /** Validate a round count (number or string). Returns { ok, value, error }. */
   function rounds(value) {
     const text = String(value == null ? '' : value).trim();
@@ -44,5 +59,5 @@
     return { ok: true, value: n, error: null };
   }
 
-  NTE.Validate = { cleanName: cleanName, playerNames: playerNames, rounds: rounds };
+  NTE.Validate = { cleanName: cleanName, playerNames: playerNames, singleName: singleName, rounds: rounds };
 })(typeof window !== 'undefined' ? window : globalThis);

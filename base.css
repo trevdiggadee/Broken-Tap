@@ -133,7 +133,7 @@ body[data-screen="menu"] #app { height: 100vh; height: 100dvh; min-height: 0; ov
 
 /* section heads: parchment plate on the left, action on the right */
 .sec { flex: none; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.sec-players { flex: 1 1 0; min-height: 118px; }
+.sec-players { flex: 1 1 0; min-height: 150px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .plate {
   display: inline-flex; align-items: center; gap: 8px; padding: 3px 16px; border-radius: 12px;
@@ -151,36 +151,50 @@ body[data-screen="menu"] #app { height: 100vh; height: 100dvh; min-height: 0; ov
 .add-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0c2f78, 0 3px 6px rgba(0, 0, 0, .5); }
 .add-btn:disabled { filter: grayscale(.7); opacity: .6; }
 
-/* players: one long rounded pill per player (this list is the only part of the menu that scrolls) */
-.player-list {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 3px 3px 5px;
-  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-}
-.player-row { flex: none; display: flex; flex-direction: column; gap: 3px; }
+/* players: ONE long rounded name box, then a coloured circle per player added (tap a circle to edit) */
+.players-hint { font-size: .72rem; font-style: italic; font-weight: 700; color: #ffe9bd; text-shadow: 0 1px 3px #000; text-align: right; }
 .name-pill {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 5px 4px 5px; border-radius: 999px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 4px 5px 4px 16px; border-radius: 999px; flex: none;
   background: linear-gradient(#1a0d05, #2b170a); border: 2px solid #e2b862;
   box-shadow: inset 0 3px 8px rgba(0, 0, 0, .75), 0 2px 0 #6e4a1d, 0 5px 9px rgba(0, 0, 0, .45);
   transition: box-shadow .2s, border-color .2s;
 }
 .name-pill:focus-within { border-color: #ffe08a; box-shadow: inset 0 3px 8px rgba(0, 0, 0, .75), 0 0 0 2px #ffd54a, 0 0 16px 3px rgba(255, 190, 40, .75); }
-.player-row.invalid .name-pill { border-color: #ff6b5e; }
-.player-badge {
-  flex: none; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
-  background: hsl(var(--h, 200) 68% 42%); color: #fff; font-weight: 900; text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .5), inset 0 1px 2px rgba(255, 255, 255, .4);
-}
-.player-row .input {
-  flex: 1; width: auto; min-width: 0; min-height: 38px; padding: 0 6px; border: 0; border-radius: 0; background: transparent;
+.name-pill:has(input[aria-invalid="true"]) { border-color: #ff6b5e; }
+.name-pill .input {
+  flex: 1; width: auto; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent;
   color: #fff4d6; font-weight: 800; font-size: 1.05rem; outline: none; box-shadow: none;
 }
-.player-row .input::placeholder { color: #fff4d6; opacity: .4; font-weight: 700; }
-.player-row .icon-btn {
-  flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 0; font-size: .95rem; font-weight: 900;
-  background: rgba(255, 255, 255, .12); color: #ffe3b0; box-shadow: none;
+.name-pill .input::placeholder { color: #fff4d6; opacity: .45; font-weight: 700; font-style: italic; }
+.pill-add {
+  flex: none; width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  border: 2px solid #a5d3ff; color: #fff; font-size: 1.6rem; font-weight: 900; line-height: 1;
+  background: linear-gradient(#58acff, #1b5fd4 60%, #1448a8); text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  box-shadow: 0 2px 0 #0c2f78, 0 4px 8px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6);
 }
-.player-row .icon-btn:disabled { opacity: .25; }
-.player-row .field-error { padding-left: 16px; color: #ffd2cc; text-shadow: 0 1px 2px #000; }
+.pill-add:active:not(:disabled) { transform: translateY(2px); }
+.pill-add:disabled { filter: grayscale(.7); opacity: .5; }
+
+.player-list {
+  flex: 1; min-height: 0; display: flex; flex-flow: row wrap; align-content: flex-start; gap: 6px 4px; overflow-y: auto; padding: 4px 2px 6px;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.player-chip { flex: 0 0 calc(100% / 6 - 4px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; animation: pop .25s ease-out; }
+.player-circle {
+  position: relative; width: 46px; height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, hsl(var(--h, 200) 80% 62%), hsl(var(--h, 200) 68% 40%) 70%);
+  border: 3px solid #fff4d6; color: #fff; font-weight: 900; font-size: 1.3rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, .55), 0 0 10px hsl(var(--h, 200) 90% 55% / .7), inset 0 1px 2px rgba(255, 255, 255, .45);
+}
+.player-circle::after {
+  content: '✎'; position: absolute; right: -6px; bottom: -4px; width: 18px; height: 18px; line-height: 18px; border-radius: 50%;
+  background: #2a1608; color: #ffd54a; font-size: .6rem; text-shadow: none; border: 1px solid #ffd54a;
+}
+.player-circle:active { transform: scale(.94); }
+.player-label {
+  max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  color: #fff4d6; font-weight: 800; font-size: .7rem; text-shadow: 0 1px 3px #000, 0 0 4px #000;
+}
 
 /* rounds: glossy dark chips; the selected one glows gold */
 .rounds-row { display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; gap: 8px; padding: 2px 3px 4px; }
@@ -236,21 +250,25 @@ body[data-screen="menu"] #app { height: 100vh; height: 100dvh; min-height: 0; ov
   .plate { font-size: 1.05rem; padding: 2px 13px; }
   .add-btn { min-height: 36px; font-size: .9rem; }
   .name-pill { min-height: 44px; }
-  .player-badge { width: 34px; height: 34px; }
-  .player-row .input { min-height: 34px; }
+  .name-pill .input { min-height: 34px; }
+  .pill-add { width: 36px; height: 36px; }
+  .player-circle { width: 42px; height: 42px; font-size: 1.15rem; }
   .chip { min-height: 42px; }
   .btn-start { min-height: 56px; font-size: 1.5rem; }
-  .player-list { gap: 6px; }
+  .player-list { gap: 4px; }
 }
 @media (max-height: 700px) {
   .start-sub { display: none; }
-  .menu-logo { max-height: 22dvh; }
+  .menu-logo { max-height: 20dvh; }
+  .gen-card { max-height: 10.5dvh; }
+  .player-list { padding: 2px 2px 3px; }
+  .player-circle { width: 40px; height: 40px; }
   .btn-start { min-height: 50px; font-size: 1.35rem; }
   .chip { min-height: 38px; }
   .screen-menu .btn-link { min-height: 28px; }
 }
 @media (max-height: 620px) {
-  .menu-logo { max-height: 18dvh; }
+  .menu-logo { max-height: 17dvh; }
 }
 
 /* ---------- gameplay ---------- */

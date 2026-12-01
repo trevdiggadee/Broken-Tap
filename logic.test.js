@@ -50,6 +50,15 @@ eq(v.clean[0], 'Mary Ann', 'whitespace collapsed');
 ok(NTE.Validate.rounds('5').ok && NTE.Validate.rounds(50).ok, 'valid rounds');
 ['0', '51', '', 'abc', '2.5', '-3'].forEach((r) => ok(!NTE.Validate.rounds(r).ok, 'invalid rounds ' + r));
 
+// ---- single name validation (name box + edit popup) ----
+const V = NTE.Validate;
+eq(V.singleName('  Sarah  ', [], -1), null, 'valid name');
+eq(V.singleName('   ', [], -1), 'Enter a name', 'blank name');
+ok(/Max/.test(V.singleName('x'.repeat(40), [], -1)), 'too long');
+ok(/already/.test(V.singleName('SARAH', ['Sarah'], -1)), 'duplicate (case-insensitive)');
+eq(V.singleName('Sarah', ['Sarah', 'Joe'], 0), null, 'editing a player may keep its own name');
+ok(/already/.test(V.singleName('joe', ['Sarah', 'Joe'], 0)), 'editing into another name is rejected');
+
 // ---- deck ----
 const deck = NTE.Game.buildDeck('genx', 12);
 eq(deck.length, 12, 'one prepared turn per turn');

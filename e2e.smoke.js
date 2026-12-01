@@ -36,12 +36,27 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
     await page.waitForSelector('#modal-result:not([hidden])');
   }
 
+  /** Add players through the single name box. */
+  async function addPlayers(names) {
+    for (const n of names) { await page.fill('#player-input', n); await page.click('#btn-add-player'); }
+  }
+
   await page.goto(url);
   await page.waitForSelector('#screen-menu:not([hidden])');
+  ok(await page.locator('.player-chip').count() === 0, 'menu starts with no players');
+  ok(await page.locator('#player-input').count() === 1 && await page.locator('.player-row').count() === 0, 'one single name input');
+  await addPlayers(['Sarah', 'Joe']);
+  ok(await page.locator('.player-chip').count() === 2, 'two players added as circles');
+  ok((await page.locator('.player-circle').first().textContent()).trim() === 'S', 'circle shows the first letter');
+  ok((await page.inputValue('#player-input')) === '', 'name box clears after adding');
   ok(await page.locator('.gen-card').count() === 6, '6 generation cards (no Gen Beta)');
   ok(await page.locator('.gen-card[data-gen="beta"]').count() === 0, 'beta card gone');
 
   // ---- the menu fits one screen at common phone / tablet / desktop sizes ----
+  const rowsOk = () => page.evaluate(() => {
+    const list = document.querySelector('#player-list').getBoundingClientRect();
+    return [...document.querySelectorAll('.player-chip')].slice(0, 2).every((r) => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; });
+  });
   const sizes = [[375, 667], [360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [1280, 800]];
   const fit = () => page.evaluate(() => ({
     v: document.querySelector('#app').scrollHeight - document.querySelector('#app').clientHeight,
@@ -54,17 +69,9 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
     await page.waitForTimeout(700);                     // let the entrance animation settle
     const f = await fit();
     ok(f.v <= 0 && f.page <= 0 && f.h <= 0 && f.start, 'menu fits ' + w + 'x' + h + ' ' + JSON.stringify(f));
-    const rowsVisible = await page.evaluate(() => {
-      const list = document.querySelector('#player-list').getBoundingClientRect();
-      return [...document.querySelectorAll('.player-row')].slice(0, 2).every((r) => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; });
-    });
-    ok(rowsVisible, 'both player rows fully visible at ' + w + 'x' + h);
+    ok(await rowsOk(), 'player circles fully visible at ' + w + 'x' + h);
   }
-  // every era keeps both player rows visible and the page un-scrolled on short phones
-  const rowsOk = () => page.evaluate(() => {
-    const list = document.querySelector('#player-list').getBoundingClientRect();
-    return [...document.querySelectorAll('.player-row')].slice(0, 2).every((r) => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; });
-  });
+  // every era keeps the player circles visible and the page un-scrolled on short phones
   for (const [w, h] of [[375, 667], [360, 640], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const id of ['silent', 'boomers', 'genx', 'millennials', 'genz', 'alpha']) {
@@ -77,13 +84,14 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.click('.gen-card[data-gen="genx"]');
   // many players: the page still does not scroll (the player list scrolls inside its panel)
   await page.setViewportSize({ width: 375, height: 667 });
-  for (let i = 0; i < 6; i++) await page.click('#btn-add-player');
+  await addPlayers(['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo']);
   await page.waitForTimeout(300);
   const f8 = await fit();
   ok(f8.v <= 0 && f8.page <= 0 && f8.start, '8 players still fit one screen ' + JSON.stringify(f8));
   ok(await page.evaluate(() => { const l = document.querySelector('#player-list'); return l.scrollHeight > l.clientHeight; }), 'player list scrolls inside its panel');
-  ok(await page.locator('#btn-add-player').isDisabled(), 'add disabled at 8 players');
-  while (await page.locator('.player-row').count() > 2) await page.click('.player-row:last-child .icon-btn');
+  ok(await page.locator('#btn-add-player').isDisabled() && await page.locator('#player-input').isDisabled(), 'add disabled at 8 players');
+  while (await page.locator('.player-chip').count() > 2) { await page.click('.player-chip:last-child .player-circle'); await page.click('#btn-edit-remove'); }
+  ok(await page.locator('#modal-player').isHidden(), 'edit popup closes after removing');
   await page.setViewportSize({ width: 375, height: 740 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shotDir, '01-menu.png'), fullPage: true });
@@ -103,21 +111,41 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   ok(look.eraGlow, 'selected era glows');
   ok(look.chipGlow, 'selected rounds chip glows');
 
-  // ---- validation ----
-  await page.click('#btn-start');
-  ok(await page.locator('.player-row.invalid').count() === 2, 'blank names flagged');
-  await page.fill('.player-row:nth-child(1) input', 'Sarah');
-  await page.fill('.player-row:nth-child(2) input', 'sarah');
-  await page.click('#btn-start');
-  ok((await page.locator('.player-row:nth-child(2) .field-error').textContent()).includes('different'), 'duplicate flagged');
-  await page.fill('.player-row:nth-child(2) input', 'Joe');
-
-  // remove button disabled at 2 players, add a third, then remove it
-  ok(await page.locator('.player-row .icon-btn').first().isDisabled(), 'cannot go below 2 players');
+  // ---- name validation + editing through the circles ----
   await page.click('#btn-add-player');
-  ok(await page.locator('.player-row').count() === 3, 'third player added');
-  await page.click('.player-row:nth-child(3) .icon-btn');
-  ok(await page.locator('.player-row').count() === 2, 'third player removed');
+  ok((await page.textContent('#player-error')).includes('Enter a name'), 'blank name rejected');
+  await page.fill('#player-input', 'sarah');
+  await page.keyboard.press('Enter');
+  ok((await page.textContent('#player-error')).includes('already'), 'duplicate rejected (Enter key adds, never submits)');
+  ok(await page.locator('.player-chip').count() === 2, 'duplicate not added');
+  await page.fill('#player-input', 'x'.repeat(30));
+  await page.click('#btn-add-player');
+  ok(!(await page.locator('#player-error').isHidden()), 'too-long name rejected');
+  await page.fill('#player-input', 'Zed');
+  await page.keyboard.press('Enter');
+  ok(await page.locator('.player-chip').count() === 3, 'Enter adds a player');
+  // tap a circle -> edit popup
+  await page.click('.player-chip:nth-child(3) .player-circle');
+  ok(await page.locator('#modal-player').isVisible() && (await page.inputValue('#edit-name')) === 'Zed', 'tapping a circle opens the edit popup');
+  await page.fill('#edit-name', 'joe');
+  await page.click('#btn-edit-save');
+  ok((await page.textContent('#edit-error')).includes('already'), 'rename to an existing name rejected');
+  await page.fill('#edit-name', 'Zoe');
+  await page.keyboard.press('Enter');
+  ok(await page.locator('#modal-player').isHidden(), 'Enter saves the new name');
+  ok((await page.locator('.player-chip:nth-child(3) .player-label').textContent()) === 'Zoe' && (await page.locator('.player-chip:nth-child(3) .player-circle').textContent()).trim() === 'Z', 'circle and name updated');
+  await page.click('.player-chip:nth-child(3) .player-circle');
+  await page.click('#btn-edit-cancel');
+  ok(await page.locator('.player-chip').count() === 3, 'cancel keeps the player');
+  await page.click('.player-chip:nth-child(3) .player-circle');
+  await page.click('#btn-edit-remove');
+  ok(await page.locator('.player-chip').count() === 2, 'player removed from the popup');
+  // starting needs 2 players
+  await page.click('.player-chip:nth-child(2) .player-circle'); await page.click('#btn-edit-remove');
+  await page.click('#btn-start');
+  ok((await page.textContent('#player-error')).includes('at least 2'), 'start needs two players');
+  await page.fill('#player-input', 'Joe'); await page.click('#btn-add-player');
+  ok(await page.locator('.player-chip').count() === 2 && await page.locator('#player-error').isHidden(), 'back to two players, error cleared');
 
   // custom rounds validation
   await page.fill('#custom-rounds', '0');
@@ -250,7 +278,7 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.click('#btn-menu-quit');
   await page.click('#btn-confirm-yes');
   await page.waitForSelector('#screen-menu:not([hidden])');
-  ok((await page.inputValue('.player-row:nth-child(1) input')) === 'Sarah', 'names remembered on menu');
+  ok((await page.locator('.player-chip:nth-child(1) .player-label').textContent()) === 'Sarah', 'names remembered on menu');
 
   // ---- every theme: no horizontal scroll, fixed layout, screenshot ----
   const gens = ['silent', 'boomers', 'genx', 'millennials', 'genz', 'alpha'];
@@ -298,7 +326,7 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.click('#btn-main-menu');
   await page.click('#btn-reset-all');
   await page.click('#btn-confirm-yes');
-  ok((await page.inputValue('.player-row:nth-child(1) input')) === '', 'reset clears names');
+  ok(await page.locator('.player-chip').count() === 0, 'reset clears names');
   const leftovers = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('nameThatEra') && k !== 'nameThatEra.setup.v1'));
   ok(leftovers.length === 0, 'no saved game left');
 

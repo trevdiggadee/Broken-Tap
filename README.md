@@ -23,9 +23,10 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
 ## How to play
 
 1. **Main menu** — one screen, no scrolling. Pick an era (Silent, Boomers, Gen X, Millennials, Gen Z or Gen Alpha;
-   the whole game re-skins instantly), enter at least two player names (add/remove with ＋ Add / ✕; with many
-   players the list scrolls inside its box), choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in the
-   Custom box, then tap **START GAME**.
+   the selected card glows gold). Type a player name in the long name box and tap **＋** (or press Enter) — each
+   player appears below as a coloured circle with their first letter. **Tap a circle to rename or remove that
+   player.** Add at least two players (up to 8). Choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in
+   the Custom box (the chosen rounds glow too), then tap **START GAME**.
 2. **Gameplay** — the host holds the device; the players guess out loud. Each turn the current player hears
    **three sounds**. The screen shows whose turn it is, the round, a scoreboard strip and a progress bar.
    For every sound there is one row:
