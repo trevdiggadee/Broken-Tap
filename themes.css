@@ -1,5 +1,5 @@
 /*
- * NAME THAT ERA — visual themes. One block per generation, selected via <body data-theme="...">.
+ * MY GENERATION — visual themes. One block per generation, selected via <body data-theme="...">.
  * Only colours, borders, shadows and decoration change; layout AND fonts are identical in every era (see base.css).
  *
  * To restyle an era, edit the variables in its block. Variable cheat-sheet:
@@ -170,7 +170,7 @@ body[data-theme="genz"] #bg-layer {
     radial-gradient(520px 420px at 30% 100%, rgba(34, 211, 238, .32), transparent 60%);
   background-size: 140% 140%; animation: drift 16s ease-in-out infinite alternate;
 }
-body[data-theme="genz"] .btn, body[data-theme="genz"] .tool-btn, body[data-theme="genz"] .chip, body[data-theme="genz"] .gen-card { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body[data-theme="genz"] .btn, body[data-theme="genz"] .tool-btn { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 body[data-theme="genz"] .btn-primary, body[data-theme="genz"] .btn-danger { color: #fff; }
 @keyframes drift { from { background-position: 0 0; } to { background-position: 40% 30%; } }
 

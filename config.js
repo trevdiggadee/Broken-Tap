@@ -1,5 +1,5 @@
 /*
- * NAME THAT ERA — central configuration.
+ * MY GENERATION — central configuration.
  * Everything you are likely to tweak (scoring rules, sound length, limits) lives here.
  */
 (function (g) {
@@ -7,7 +7,7 @@
   const NTE = (g.NTE = g.NTE || {});
 
   NTE.CONFIG = {
-    APP_NAME: 'NAME THAT ERA',
+    APP_NAME: 'MY GENERATION',
 
     // ---------- SOUNDS ----------
     SOUND_COUNT: 3,                 // The layout is fixed at exactly three sound buttons.

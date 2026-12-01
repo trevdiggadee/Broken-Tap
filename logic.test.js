@@ -1,5 +1,5 @@
 /*
- * Logic tests for NAME THAT ERA (no browser needed).   Run:  node logic.test.js
+ * Logic tests for MY GENERATION (no browser needed).   Run:  node logic.test.js
  * Covers validation, deck building, turn order, scoring, double-tap protection, undo, ties,
  * persistence/restore, and that every generation has questions.
  */

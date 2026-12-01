@@ -88,6 +88,21 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shotDir, '01-menu.png'), fullPage: true });
 
+  // ---- new menu look: long rounded name fields, glowing selected era + rounds, game name ----
+  ok((await page.title()) === 'MY GENERATION', 'game is called MY GENERATION');
+  ok(await page.locator('img.menu-logo').count() === 1, 'header picture present');
+  ok(await page.locator('.gen-card img').count() === 6, 'six era picture cards');
+  const look = await page.evaluate(() => {
+    const vw = window.innerWidth, pill = document.querySelector('.name-pill').getBoundingClientRect();
+    const sel = getComputedStyle(document.querySelector('.gen-card.selected'));
+    const chip = getComputedStyle(document.querySelector('#round-chips .chip.selected'));
+    return { wide: pill.width / vw, radius: parseFloat(getComputedStyle(document.querySelector('.name-pill')).borderTopLeftRadius),
+             eraGlow: sel.filter.includes('drop-shadow'), chipGlow: chip.boxShadow.includes('rgba(255, 200, 40') };
+  });
+  ok(look.wide > 0.85 && look.radius >= 20, 'player names are long rounded fields ' + JSON.stringify(look));
+  ok(look.eraGlow, 'selected era glows');
+  ok(look.chipGlow, 'selected rounds chip glows');
+
   // ---- validation ----
   await page.click('#btn-start');
   ok(await page.locator('.player-row.invalid').count() === 2, 'blank names flagged');

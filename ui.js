@@ -142,7 +142,6 @@
   // =====================================================================
   function showMenu() {
     NTE.Themes.apply(NTE.getGeneration(setup.generationId));
-    NTE.Themes.renderArt(NTE.getGeneration(setup.generationId), $('#menu-art'), 'm-');
     renderGenerations();
     renderPlayers();
     renderRounds();
@@ -173,18 +172,15 @@
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(selected));
       btn.dataset.gen = gen.id;
-      const orb = document.createElement('span'); orb.className = 'gen-orb'; orb.setAttribute('aria-hidden', 'true'); orb.textContent = gen.emoji;
-      const name = document.createElement('span'); name.className = 'gen-name'; name.textContent = gen.short || gen.name;
-      const years = document.createElement('span'); years.className = 'gen-years'; years.textContent = gen.years;
+      const img = document.createElement('img');
+      img.src = 'era-' + gen.id + '.png'; img.alt = ''; img.draggable = false;     // the picture already shows the era name and years
       btn.setAttribute('aria-label', gen.name + ', ' + gen.years);
-      btn.append(orb, name, years);
+      btn.append(img);
       btn.addEventListener('click', function () {
         setup.generationId = gen.id;
         saveSetup();
         NTE.Themes.apply(gen);
-        NTE.Themes.renderArt(gen, $('#menu-art'), 'm-');
         updateStartSub();
-        paintTagline();
         $$('.gen-card', grid).forEach(function (c) {
           const on = c.dataset.gen === gen.id;
           c.classList.toggle('selected', on);
@@ -193,13 +189,6 @@
       });
       grid.appendChild(btn);
     });
-    paintTagline();
-  }
-
-  /** Small caption above the era grid: the selected era's tagline. */
-  function paintTagline() {
-    const gen = NTE.getGeneration(setup.generationId);
-    $('#gen-tagline').textContent = gen ? gen.tagline : '';
   }
 
   // ----- players -----
@@ -255,7 +244,9 @@
         renderRoundsSummary();
       });
       const err = document.createElement('p'); err.className = 'field-error'; err.hidden = true; err.setAttribute('role', 'alert');
-      li.append(badge, input, remove, err);
+      const pill = document.createElement('div'); pill.className = 'name-pill';
+      pill.append(badge, input, remove);
+      li.append(pill, err);
       list.appendChild(li);
     });
     $('#btn-add-player').disabled = setup.players.length >= CFG.MAX_PLAYERS;
@@ -325,7 +316,7 @@
     if (!r.ok) { el.textContent = ''; $('#start-sub').textContent = ''; return; }
     const n = setup.players.length;
     updateStartSub();
-    el.textContent = r.value + ' round' + (r.value === 1 ? '' : 's') + ' × ' + n + ' players = ' + (r.value * n) + ' turns';
+    el.textContent = r.value + ' × ' + n + ' players = ' + (r.value * n) + ' turns';
   }
 
   // ----- start -----

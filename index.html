@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0a0220" id="meta-theme-color">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>NAME THAT ERA</title>
+  <title>MY GENERATION</title>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="themes.css">
 </head>
@@ -17,36 +17,25 @@
 
     <!-- ===================== MAIN MENU (one screen) ===================== -->
     <section id="screen-menu" class="screen screen-menu" hidden>
-      <div class="notes" aria-hidden="true"><span>♪</span><span>♫</span><span>♬</span><span>♪</span><span>♫</span><span>♩</span></div>
-
       <header class="menu-head">
-        <div id="menu-art" class="menu-art" aria-hidden="true"></div>
-        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <h1 class="logo">NAME THAT ERA</h1>
-        <p class="tagline">Hear it. Guess it. Own the decade.</p>
+        <img class="menu-logo" src="menu-header.jpg" width="941" height="452" alt="My Generation — pick your era">
       </header>
 
       <form id="setup-form" novalidate autocomplete="off">
-        <section class="panel panel-gen" aria-labelledby="h-gen">
-          <div class="panel-head">
-            <h2 id="h-gen" class="panel-title">Pick your era</h2>
-            <p id="gen-tagline" class="panel-sub"></p>
-          </div>
-          <div id="gen-grid" class="gen-grid" role="radiogroup" aria-labelledby="h-gen"></div>
-        </section>
+        <div id="gen-grid" class="gen-grid" role="radiogroup" aria-label="Pick your era"></div>
 
-        <section class="panel panel-players" aria-labelledby="h-players">
-          <div class="panel-head">
-            <h2 id="h-players" class="panel-title">Players <span id="player-count" class="count"></span></h2>
-            <button type="button" id="btn-add-player" class="mini-btn">＋ Add</button>
+        <section class="sec sec-players" aria-labelledby="h-players">
+          <div class="sec-head">
+            <h2 id="h-players" class="plate"><span aria-hidden="true">👥</span> Players <span id="player-count" class="count"></span></h2>
+            <button type="button" id="btn-add-player" class="add-btn">＋ Add Player</button>
           </div>
           <ul id="player-list" class="player-list"></ul>
           <p id="player-error" class="error" role="alert" hidden></p>
         </section>
 
-        <section class="panel panel-rounds" aria-labelledby="h-rounds">
-          <div class="panel-head">
-            <h2 id="h-rounds" class="panel-title">Rounds</h2>
+        <section class="sec sec-rounds" aria-labelledby="h-rounds">
+          <div class="sec-head">
+            <h2 id="h-rounds" class="plate"><span aria-hidden="true">🎲</span> Rounds</h2>
             <p id="rounds-summary" class="rounds-summary"></p>
           </div>
           <div class="rounds-row">
@@ -58,7 +47,7 @@
         </section>
 
         <p id="form-error" class="error" role="alert" hidden></p>
-        <button type="submit" id="btn-start" class="btn btn-primary btn-start"><span class="start-main">▶ START GAME</span><span id="start-sub" class="start-sub"></span></button>
+        <button type="submit" id="btn-start" class="btn-start"><span class="start-main">▶ Start Game</span><span id="start-sub" class="start-sub"></span></button>
         <button type="button" id="btn-reset-all" class="btn-link">Reset saved data</button>
       </form>
     </section>
@@ -66,7 +55,7 @@
     <!-- ===================== GAMEPLAY ===================== -->
     <section id="screen-game" class="screen screen-game" hidden>
       <div class="game-top">
-        <h1 class="game-title">NAME THAT ERA</h1>
+        <h1 class="game-title">MY GENERATION</h1>
         <button type="button" id="btn-menu" class="menu-btn" aria-label="Menu"><span aria-hidden="true">☰</span></button>
       </div>
 
@@ -187,7 +176,7 @@
     </div>
   </div>
 
-  <noscript><p style="padding:24px;font:18px sans-serif">NAME THAT ERA needs JavaScript enabled.</p></noscript>
+  <noscript><p style="padding:24px;font:18px sans-serif">MY GENERATION needs JavaScript enabled.</p></noscript>
 
   <!-- Plain scripts (no modules) so the game also works by double-clicking index.html -->
   <script src="config.js"></script>

@@ -1,4 +1,4 @@
-# NAME THAT ERA
+# MY GENERATION
 
 A mobile-first, pass-the-phone nostalgia trivia game. Pick a generation, add players, and take turns
 identifying **three sounds** from that era. Plain HTML, CSS and JavaScript — no backend, no login,
