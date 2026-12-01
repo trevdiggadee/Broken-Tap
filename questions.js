@@ -1,20 +1,18 @@
 /*
- * QUESTIONS, ANSWERS & HINTS  —  >>> EDIT THIS FILE TO ADD YOUR OWN CONTENT <<<
+ * SOUNDS & ANSWERS  —  >>> EDIT THIS FILE TO ADD YOUR OWN CONTENT <<<
  *
  * One array per generation id (ids come from generations.js).
- * Each entry is one "round prompt" built from three sounds that share a common answer/theme:
+ * Each entry is ONE SOUND and its answer:
  *
- *   { answer: 'Rotary phone',            // shown after the turn is scored (and to the host in the QUESTION popup)
- *     hint:   'Think of a dial tone.',   // shown by the QUESTION button
- *     sounds: [ 'silent-phone-1.mp3',   // OPTIONAL: your own three files for this question
- *               'silent-phone-2.mp3',
- *               'silent-phone-3.mp3' ] }
+ *   { answer: 'Rotary phone',            // shown to the host under the sound button and in the turn summary
+ *     sound:  'silent-phone.mp3' }       // OPTIONAL: your own audio file for this sound
  *
- * If `sounds` is omitted (as in every placeholder below) the three default files from
- * config.js (sound-1/2/3) are used.
+ * Every player turn plays THREE sounds, so each turn draws three different entries from the era's list
+ * (shuffled). If `sound` is omitted (as in the placeholders below) the default sound-1/2/3 files from
+ * config.js are used for the first/second/third sound slot.
  *
- * Every player turn uses a different entry (shuffled). If a game needs more turns than you have
- * entries, the deck is reshuffled and reused, so add as many entries as you like.
+ * Add as many entries as you like — the more you add, the less often sounds repeat. If a game needs more
+ * sounds than you have entries, the list is reshuffled and reused. (The old `hint` field is no longer used.)
  */
 (function (g) {
   'use strict';

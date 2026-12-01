@@ -27,6 +27,15 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
+  /** Play and judge all three sounds of the current turn; waits for the turn summary. */
+  async function judgeTurn(verdicts) {
+    for (let k = 0; k < 3; k++) {
+      await page.click('.sound-btn[data-sound="' + k + '"]');
+      await page.click('.judge[data-sound="' + k + '"][data-judge="' + verdicts[k] + '"]');
+    }
+    await page.waitForSelector('#modal-result:not([hidden])');
+  }
+
   await page.goto(url);
   await page.waitForSelector('#screen-menu:not([hidden])');
   ok(await page.locator('.gen-card').count() === 6, '6 generation cards (no Gen Beta)');
@@ -113,101 +122,103 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   ok((await page.textContent('#round-label')) === 'ROUND 1 / 2', 'round label');
   ok((await page.textContent('#score-label')) === 'SCORE 0', 'score label');
   ok(await page.locator('.sound-btn').count() === 3, 'exactly three sound buttons');
-  ok(await page.locator('.btn-correct').count() === 1, 'one correct button');
+  ok(await page.locator('.judge-right').count() === 3 && await page.locator('.judge-wrong').count() === 3, 'a tick and a cross for every sound');
+  ok(await page.locator('#btn-menu').count() === 1, 'one small menu button');
+  for (const gone of ['#btn-hint', '#btn-pass', '#btn-answer', '#btn-correct', '.toolbar']) ok(await page.locator(gone).count() === 0, gone + ' removed');
+  const answers = await page.locator('.sound-answer').allTextContents();
+  ok(answers.length === 3 && answers.every((t) => t.trim().length > 3), 'host sees an answer under every sound: ' + answers.join(' | '));
+  ok(new Set(answers).size === 3, 'three different answers in one turn');
+  ok(await page.locator('.judge:enabled').count() === 0, 'tick / cross locked until the sound has been played');
   await page.screenshot({ path: path.join(shotDir, '02-game.png') });
 
-  // ---- sounds: play, playing state, restart, auto-stop at 5 s ----
+  // ---- sounds: play, playing state, restart, auto-stop at 5 s, then a countdown for the player ----
+  await page.evaluate(() => { NTE.CONFIG.ANSWER_SECONDS = 2; });
   await page.click('.sound-btn[data-sound="0"]');
-  ok(await page.locator('.sound-btn[data-sound="0"].playing').count() === 1, 'sound 1 shows playing');
+  ok(await page.locator('.sound-row[data-row="0"].playing').count() === 1, 'sound 1 shows playing');
   await page.click('.sound-btn[data-sound="1"]');
-  ok(await page.locator('.sound-btn.playing').count() === 1 && await page.locator('.sound-btn[data-sound="1"].playing').count() === 1, 'starting sound 2 stops sound 1');
+  ok(await page.locator('.sound-row.playing').count() === 1 && await page.locator('.sound-row[data-row="1"].playing').count() === 1, 'starting sound 2 stops sound 1');
+  ok(await page.locator('#answer-overlay').isHidden(), 'no countdown while a clip is playing');
   await page.screenshot({ path: path.join(shotDir, '03-playing.png') });
   const t0 = Date.now();
   await page.click('.sound-btn[data-sound="1"]');           // restart same sound
-  ok(await page.locator('.sound-btn[data-sound="1"].playing').count() === 1, 'restart keeps playing');
-  await page.waitForSelector('.sound-btn.playing', { state: 'detached', timeout: 8000 });
+  ok(await page.locator('.sound-row[data-row="1"].playing').count() === 1, 'restart keeps playing');
+  await page.waitForSelector('.sound-row.playing', { state: 'detached', timeout: 8000 });
   const dur = Date.now() - t0;
   ok(dur > 4400 && dur < 5900, 'sound stops after ~5 s (took ' + dur + ' ms)');
+  ok(await page.locator('#answer-overlay').isVisible(), 'answer countdown starts when the clip ends');
+  ok((await page.textContent('.sound-row[data-row="1"] .sound-state')).includes('ANSWER'), 'row shows the countdown');
+  ok(await page.locator('.sound-row[data-row="1"].answering').count() === 1, 'answering row highlighted');
+  await page.screenshot({ path: path.join(shotDir, '03b-answer.png') });
+  await page.waitForTimeout(2600);
+  ok((await page.textContent('#ao-title')).includes('TIME'), 'time up message');
+  ok(await page.locator('#modal-result').isHidden() && (await page.textContent('#score-label')) === 'SCORE 0', 'time up never scores by itself');
+  await page.click('.sound-btn[data-sound="0"]');
+  ok(await page.locator('#answer-overlay').isHidden(), 'tapping a sound cancels the old countdown');
 
-  // ---- hint ----
-  await page.click('#btn-hint');
-  ok(!(await page.locator('#modal-hint').isHidden()), 'hint modal opens');
-  ok((await page.textContent('#hint-text')).toLowerCase().includes('hint'), 'hint text shown');
-  ok(await page.locator('#peek-answer').isHidden(), 'answer hidden until peek');
-  await page.click('#btn-peek');
-  ok(!(await page.locator('#peek-answer').isHidden()), 'peek reveals answer');
-  await page.click('#btn-hint-close');
-  ok(await page.locator('#modal-hint').isHidden(), 'hint modal closes');
-
-  // ---- turn 1 (Sarah): correct, with double tap ----
-  await page.dblclick('#btn-correct');
+  // ---- turn 1 (Sarah): host judges each sound; double tap cannot score twice ----
+  await page.dblclick('.judge[data-sound="1"][data-judge="correct"]');
+  ok((await page.textContent('#score-label')) === 'SCORE 1', '+1 only (double tap blocked)');
+  ok(await page.locator('.sound-row[data-row="1"].is-correct').count() === 1, 'sound 2 marked correct');
+  ok(await page.locator('.sound-row[data-row="1"] .judge:enabled').count() === 0 && await page.locator('.sound-row[data-row="1"] .sound-btn:enabled').count() === 0, 'judged sound is locked');
+  ok(await page.locator('#answer-overlay').isHidden(), 'judging ends the countdown');
+  await page.waitForTimeout(5300);                           // let sound 1 finish -> countdown, then judge it incorrect
+  await page.click('.judge[data-sound="0"][data-judge="incorrect"]');
+  ok((await page.textContent('#score-label')) === 'SCORE 1', 'incorrect adds nothing');
+  ok(await page.locator('.sound-row[data-row="0"].is-incorrect').count() === 1, 'sound 1 marked incorrect');
+  await page.click('.sound-btn[data-sound="2"]');
+  await page.click('.judge[data-sound="2"][data-judge="correct"]');
   await page.waitForSelector('#modal-result:not([hidden])');
-  ok((await page.textContent('#result-badge')).includes('CORRECT'), 'result: correct');
-  ok((await page.textContent('#result-points')).startsWith('+1'), '+1 point only (double tap blocked)');
+  ok((await page.textContent('#result-badge')).startsWith('2 / 3'), 'summary: 2 / 3 correct');
+  ok((await page.textContent('#result-points')).startsWith('+2'), '+2 points for the turn');
+  ok(await page.locator('#result-list li').count() === 3 && await page.locator('#result-list li.ok').count() === 2, 'summary lists all three sounds');
   ok((await page.textContent('#result-next')).includes('Joe'), 'next up Joe');
   await page.screenshot({ path: path.join(shotDir, '04-result.png') });
 
-  // undo then re-submit proves no stuck state
+  // undo takes back the last sound, then re-judge it
   await page.click('#btn-undo');
-  ok(await page.locator('#modal-result').isHidden(), 'undo closes result');
+  ok(await page.locator('#modal-result').isHidden(), 'undo closes the summary');
   ok((await page.textContent('#turn-name')) === "SARAH'S TURN", 'still Sarah after undo');
-  ok((await page.textContent('#score-label')) === 'SCORE 0', 'score restored after undo');
-  await page.click('#btn-correct');
+  ok((await page.textContent('#score-label')) === 'SCORE 1', 'score restored after undo');
+  ok(await page.locator('.sound-row[data-row="2"].judged').count() === 0 && await page.locator('.sound-row[data-row="1"].judged').count() === 1, 'only the last verdict was taken back');
+  await page.click('.sound-btn[data-sound="2"]');
+  await page.click('.judge[data-sound="2"][data-judge="correct"]');
   await page.waitForSelector('#modal-result:not([hidden])');
   await page.click('#btn-next');
   ok((await page.textContent('#turn-name')) === "JOE'S TURN", 'Joe next');
+  ok(await page.locator('.sound-row.judged').count() === 0, 'verdicts cleared for the next player');
 
-  // ---- host-judged answer window (never auto-scores) ----
-  await page.evaluate(() => { NTE.CONFIG.ANSWER_SECONDS = 2; });
+  // ---- refresh keeps a half-finished turn ----
   await page.click('.sound-btn[data-sound="0"]');
-  await page.click('#btn-answer');
-  ok(await page.locator('#answer-overlay').isVisible(), 'answer overlay shown');
-  ok(await page.locator('.sound-btn.playing').count() === 0, 'answer stops all sounds');
-  await page.waitForTimeout(2600);
-  ok((await page.textContent('#ao-title')).includes('TIME'), 'time up message');
-  ok(await page.locator('#modal-result').isHidden(), 'time up does not auto-score');
-  ok((await page.textContent('#score-label')) === 'SCORE 0', 'score unchanged after time up');
-  await page.click('.sound-btn[data-sound="1"]');
-  ok(await page.locator('#answer-overlay').isHidden(), 'tapping a sound cancels answering');
-  await page.click('#btn-answer'); await page.click('#btn-answer');
-  ok(await page.locator('#answer-overlay').isHidden(), 'Cancel button ends answering');
-
-  // ---- refresh keeps the game ----
+  await page.click('.judge[data-sound="0"][data-judge="incorrect"]');
   await page.reload();
   await page.waitForSelector('#screen-game:not([hidden])');
   ok((await page.textContent('#turn-name')) === "JOE'S TURN", 'game restored after refresh');
+  ok(await page.locator('.sound-row[data-row="0"].is-incorrect').count() === 1, 'verdict restored after refresh');
 
-  // ---- turn 2 (Joe): pass with confirmation ----
-  await page.click('#btn-pass');
-  ok(!(await page.locator('#modal-confirm').isHidden()), 'pass asks for confirmation');
-  await page.click('#btn-confirm-no');
-  ok(await page.locator('#modal-result').isHidden(), 'cancel does not advance');
-  ok((await page.textContent('#turn-name')) === "JOE'S TURN", 'still Joe after cancel');
-  await page.click('#btn-pass');
-  await page.click('#btn-confirm-yes');
+  // ---- finish Joe's turn (all wrong) ----
+  for (const k of [1, 2]) { await page.click('.sound-btn[data-sound="' + k + '"]'); await page.click('.judge[data-sound="' + k + '"][data-judge="incorrect"]'); }
   await page.waitForSelector('#modal-result:not([hidden])');
-  ok((await page.textContent('#result-badge')).includes('INCORRECT'), 'result: incorrect');
+  ok((await page.textContent('#result-badge')).startsWith('0 / 3'), 'summary: 0 / 3');
   await page.click('#btn-next');
 
-  // ---- round 2 ----
+  // ---- round 2: Sarah 3 / 3, Joe 1 / 3 ----
   ok((await page.textContent('#round-label')) === 'ROUND 2 / 2', 'round 2');
   ok((await page.textContent('#turn-name')) === "SARAH'S TURN", 'Sarah again');
-  await page.click('#btn-correct'); await page.waitForSelector('#modal-result:not([hidden])'); await page.click('#btn-next');
+  await judgeTurn(['correct', 'correct', 'correct']); await page.click('#btn-next');
   ok((await page.textContent('#turn-name')) === "JOE'S TURN", 'Joe round 2');
-  await page.click('#btn-correct'); await page.waitForSelector('#modal-result:not([hidden])');
+  await judgeTurn(['correct', 'incorrect', 'incorrect']);
   ok((await page.textContent('#btn-next')).includes('RESULTS'), 'last turn button says results');
   await page.click('#btn-next');
 
-  // ---- results (Sarah 2 vs Joe 1) ----
+  // ---- results (Sarah 5 vs Joe 1) ----
   await page.waitForSelector('#screen-results:not([hidden])');
   ok((await page.textContent('#results-winner')) === 'SARAH', 'Sarah wins');
   ok((await page.textContent('#results-kicker')) === 'WINNER!', 'winner kicker');
   ok(await page.locator('.lb-row').count() === 2, 'two leaderboard rows');
   const first = await page.locator('.lb-row').first().innerText();
-  ok(/Sarah/.test(first) && /2 pts/.test(first) && /100%/.test(first), 'Sarah row stats: ' + first.replace(/\n/g, ' '));
+  ok(/Sarah/.test(first) && /5 pts/.test(first) && /83%/.test(first), 'Sarah row stats: ' + first.replace(/\n/g, ' '));
   const second = await page.locator('.lb-row').nth(1).innerText();
-  ok(/Joe/.test(second) && /1 pt/.test(second) && /50%/.test(second), 'Joe row stats: ' + second.replace(/\n/g, ' '));
-  ok(/\b1\b[\s\S]*Hints/i.test(first), 'hint counted for Sarah');
+  ok(/Joe/.test(second) && /1 pt/.test(second) && /17%/.test(second), 'Joe row stats: ' + second.replace(/\n/g, ' '));
   await page.screenshot({ path: path.join(shotDir, '05-results.png'), fullPage: true });
 
   // refresh on results stays on results
@@ -234,15 +245,17 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
     await page.click('#btn-start');
     await page.waitForSelector('#screen-game:not([hidden])');
     ok((await page.getAttribute('body', 'data-theme')) === id, 'theme ' + id);
-    fonts[id] = await page.evaluate(() => ['body', '.game-title', '.era-label', '.turn-name', '.stat', '.listen-heading', '.sound-name', '.sound-state', '.btn-correct', '.tool-btn']
+    fonts[id] = await page.evaluate(() => ['body', '.game-title', '.era-label', '.turn-name', '.stat', '.listen-heading', '.sound-name', '.sound-state', '.sound-answer']
       .map((s) => { const c = getComputedStyle(document.querySelector(s)); return s + '|' + c.fontFamily + '|' + c.fontStyle + '|' + c.fontWeight; }).join(';'));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(overflow <= 0, id + ' has no horizontal scroll (overflow ' + overflow + ')');
-    const order = await page.evaluate(() => ['.game-title', '.era-label', '.turn-name', '#round-label', '#era-art', '.listen-heading', '.sound-btn[data-sound="0"]', '.sound-btn[data-sound="1"]', '.sound-btn[data-sound="2"]', '#btn-correct']
+    const order = await page.evaluate(() => ['.game-title', '.era-label', '.turn-name', '#round-label', '#era-art', '.listen-heading', '.sound-btn[data-sound="0"]', '.sound-btn[data-sound="1"]', '.sound-btn[data-sound="2"]']
       .map((s) => document.querySelector(s).getBoundingClientRect().top));
     ok(order.every((v, i) => i === 0 || v >= order[i - 1]), id + ' layout order preserved');
-    const btnH = await page.evaluate(() => [...document.querySelectorAll('.sound-btn, #btn-correct')].map((b) => b.getBoundingClientRect().height));
-    ok(btnH.every((h) => h >= 60), id + ' touch targets >= 60px');
+    const btnH = await page.evaluate(() => [...document.querySelectorAll('.sound-btn, .judge, .menu-btn')].map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    ok(btnH.every((h) => h >= 40), id + ' touch targets >= 40px');
+    const fitsApp = await page.evaluate(() => { const a = document.querySelector('#app'); return a.scrollHeight - a.clientHeight; });
+    ok(fitsApp <= 0, id + ' gameplay fits one screen (overflow ' + fitsApp + ')');
     await page.screenshot({ path: path.join(shotDir, 'theme-' + id + '.png'), fullPage: true });
     await page.click('#btn-menu'); await page.click('#btn-menu-quit'); await page.click('#btn-confirm-yes');
     await page.waitForSelector('#screen-menu:not([hidden])');
@@ -259,8 +272,8 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   await page.reload();
   await page.click('#btn-start');
   await page.waitForSelector('#screen-game:not([hidden])');
-  await page.click('#btn-correct'); await page.waitForSelector('#modal-result:not([hidden])'); await page.click('#btn-next');
-  await page.click('#btn-correct'); await page.waitForSelector('#modal-result:not([hidden])'); await page.click('#btn-next');
+  await judgeTurn(['correct', 'correct', 'correct']); await page.click('#btn-next');
+  await judgeTurn(['correct', 'correct', 'correct']); await page.click('#btn-next');
   await page.waitForSelector('#screen-results:not([hidden])');
   ok((await page.textContent('#results-kicker')) === "IT'S A TIE!", 'tie shown');
   ok((await page.textContent('#results-winner')).includes('&'), 'both names shown for tie');

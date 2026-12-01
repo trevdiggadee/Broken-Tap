@@ -2,13 +2,17 @@
  * GAME STATE — the single source of truth for an active game, persisted to localStorage
  * after every change so an accidental refresh never loses progress.
  *
+ * A turn = one player hears THREE sounds; the host judges each sound correct / incorrect (1 point each).
+ *
  * state = {
  *   v, status: 'playing' | 'finished',
- *   phase: 'turn' | 'result',          // 'result' = turn submitted, waiting for "Next player"
+ *   phase: 'turn' | 'result',          // 'result' = all three sounds judged, waiting for "Next player"
  *   generationId, rounds, turnIndex,   // turnIndex counts every turn across all players (0-based)
- *   players: [{ id, name, score, correct, incorrect, hints }],
- *   questions: [{ answer, hint, sounds }],   // one prepared entry per turn (rounds x players)
- *   hintUsedThisTurn, lastResult: { turnIndex, playerId, outcome, points, hintUsed } | null
+ *   players: [{ id, name, score, correct, incorrect, hints }],     // hints is legacy and always 0
+ *   questions: [{ items: [{ answer, hint, sound } x3] }],          // one prepared turn per (round x player)
+ *   judged: [null|'correct'|'incorrect' x3],                       // this turn's verdicts per sound
+ *   order: [soundIndex, ...],                                      // order judged (for undo)
+ *   lastResult: { turnIndex, playerId, correct, points } | null    // set when the turn is complete
  * }
  */
 (function (g) {
@@ -16,7 +20,7 @@
   const NTE = (g.NTE = g.NTE || {});
   const CFG = NTE.CONFIG;
   const KEY = CFG.STORAGE_KEYS.game;
-  const STATE_VERSION = 1;
+  const STATE_VERSION = 2;
 
   let state = null;
 
@@ -29,25 +33,33 @@
     return arr;
   }
 
-  function normaliseQuestion(q) {
-    const sounds = Array.isArray(q.sounds) && q.sounds.length === CFG.SOUND_COUNT &&
-      q.sounds.every(function (s) { return typeof s === 'string' && s; }) ? q.sounds.slice() : null;
-    return { answer: String(q.answer), hint: String(q.hint || ''), sounds: sounds };
+  function normaliseItem(q) {
+    return { answer: String(q.answer), hint: String(q.hint || ''), sound: (typeof q.sound === 'string' && q.sound) ? q.sound : null };
   }
 
-  /** Build `count` questions for a generation; reshuffles and reuses the pool if it runs out. */
-  function buildDeck(generationId, count) {
+  /**
+   * Build `turns` turns for a generation. Each turn holds SOUND_COUNT different items drawn from the
+   * era's list; the list is reshuffled and reused when it runs out (never repeating inside one turn).
+   */
+  function buildDeck(generationId, turns) {
     const pool = (NTE.QUESTIONS[generationId] || []).filter(function (q) { return q && q.answer; });
-    if (!pool.length) throw new Error('No questions found for "' + generationId + '" in questions.js');
+    if (!pool.length) throw new Error('No sounds found for "' + generationId + '" in questions.js');
+    const per = CFG.SOUND_COUNT;
     const deck = [];
-    let last = null;
-    while (deck.length < count) {
-      const batch = shuffle(pool.slice());
-      if (last && batch.length > 1 && batch[0] === last) { const t = batch[0]; batch[0] = batch[1]; batch[1] = t; }
-      for (let i = 0; i < batch.length && deck.length < count; i++) {
-        deck.push(normaliseQuestion(batch[i]));
-        last = batch[i];
+    let bag = [];
+    for (let t = 0; t < turns; t++) {
+      const items = [];
+      while (items.length < per) {
+        if (!bag.length) bag = shuffle(pool.slice());
+        // prefer an item not already in this turn (only matters when the list is tiny)
+        let k = bag.findIndex(function (cand) { return items.every(function (it) { return it.src !== cand; }); });
+        if (k < 0) k = 0;
+        const cand = bag.splice(k, 1)[0];
+        const item = normaliseItem(cand);
+        item.src = cand;
+        items.push(item);
       }
+      deck.push({ items: items.map(function (it) { return { answer: it.answer, hint: it.hint, sound: it.sound }; }) });
     }
     return deck;
   }
@@ -67,6 +79,10 @@
         return p && typeof p.name === 'string' && [p.score, p.correct, p.incorrect, p.hints].every(Number.isFinite);
       }) &&
       Array.isArray(s.questions) && s.questions.length === s.rounds * s.players.length &&
+      s.questions.every(function (q) { return q && Array.isArray(q.items) && q.items.length === CFG.SOUND_COUNT; }) &&
+      Array.isArray(s.judged) && s.judged.length === CFG.SOUND_COUNT &&
+      s.judged.every(function (j) { return j === null || j === 'correct' || j === 'incorrect'; }) &&
+      Array.isArray(s.order) &&
       s.turnIndex <= s.questions.length - 1;
   }
 
@@ -80,6 +96,8 @@
 
   function clear() { state = null; NTE.Storage.remove(KEY); }
   function get() { return state; }
+
+  function blankJudged() { const a = []; for (let i = 0; i < CFG.SOUND_COUNT; i++) a.push(null); return a; }
 
   // ---------- lifecycle ----------
   /** Start a new game. opts = { generationId, players: [names], rounds }. Throws on invalid input. */
@@ -101,7 +119,8 @@
         return { id: 'p' + i, name: name, score: 0, correct: 0, incorrect: 0, hints: 0 };
       }),
       questions: buildDeck(opts.generationId, rv.value * pv.clean.length),
-      hintUsedThisTurn: false,
+      judged: blankJudged(),
+      order: [],
       lastResult: null
     };
     save();
@@ -121,64 +140,60 @@
   // ---------- turn actions ----------
   function currentQuestion() { return state ? state.questions[state.turnIndex] : null; }
 
-  /** The three audio sources for the current turn (question override or the defaults). */
+  /** The audio source for each of the three sounds this turn (own file or the default sound-1/2/3). */
   function soundSources() {
     const q = currentQuestion();
-    return (q && q.sounds) ? q.sounds : CFG.DEFAULT_SOUND_FILES.slice();
-  }
-
-  /** Open the hint: counts once per turn for the current player. Returns { hint, answer, hintsUsed } or null. */
-  function useHint() {
-    if (!state || state.status !== 'playing' || state.phase !== 'turn') return null;
-    const player = NTE.Turns.currentPlayer(state);
-    if (!state.hintUsedThisTurn) {
-      state.hintUsedThisTurn = true;
-      player.hints += 1;
-      save();
-    }
-    const q = currentQuestion();
-    return { hint: q.hint, answer: q.answer, hintsUsed: player.hints };
+    return CFG.DEFAULT_SOUND_FILES.map(function (def, i) { return (q && q.items[i] && q.items[i].sound) || def; });
   }
 
   /**
-   * Submit the current turn as 'correct' or 'incorrect'. Only accepted while phase === 'turn',
-   * so double taps / repeated calls can never score twice. Returns the result record or null.
+   * Judge one sound of the current turn as 'correct' or 'incorrect'. Each sound can be judged once
+   * (repeat taps are ignored), so double taps can never score twice. When the third sound is judged
+   * the turn is complete (phase 'result'). Returns { index, outcome, points, complete } or null.
    */
-  function submit(outcome) {
+  function judge(index, outcome) {
     if (!state || state.status !== 'playing' || state.phase !== 'turn') return null;
     if (outcome !== 'correct' && outcome !== 'incorrect') return null;
+    if (!Number.isInteger(index) || index < 0 || index >= CFG.SOUND_COUNT || state.judged[index] !== null) return null;
     const player = NTE.Turns.currentPlayer(state);
-    const points = NTE.Scoring.apply(player, outcome, state.hintUsedThisTurn);
-    state.lastResult = {
-      turnIndex: state.turnIndex,
-      playerId: player.id,
-      outcome: outcome,
-      points: points,
-      hintUsed: state.hintUsedThisTurn
-    };
-    state.phase = 'result';
+    const points = NTE.Scoring.apply(player, outcome, false);
+    state.judged[index] = outcome;
+    state.order.push(index);
+    const complete = state.judged.every(function (j) { return j !== null; });
+    if (complete) {
+      const right = state.judged.filter(function (j) { return j === 'correct'; }).length;
+      state.lastResult = {
+        turnIndex: state.turnIndex,
+        playerId: player.id,
+        correct: right,
+        points: right * NTE.Scoring.pointsFor('correct', false) + (CFG.SOUND_COUNT - right) * NTE.Scoring.pointsFor('incorrect', false)
+      };
+      state.phase = 'result';
+    }
     save();
-    return state.lastResult;
+    return { index: index, outcome: outcome, points: points, complete: complete };
   }
 
-  /** Take back the submitted turn (only while the result popup is showing). */
+  /** Take back the most recently judged sound (also works from the turn-summary popup). Returns its index or null. */
   function undo() {
-    if (!state || state.status !== 'playing' || state.phase !== 'result' || !state.lastResult) return false;
-    const rec = state.lastResult;
-    const player = state.players.find(function (p) { return p.id === rec.playerId; });
-    if (!player) return false;
-    NTE.Scoring.revert(player, rec);
+    if (!state || state.status !== 'playing' || !state.order.length) return null;
+    const index = state.order.pop();
+    const outcome = state.judged[index];
+    const player = NTE.Turns.currentPlayer(state);
+    NTE.Scoring.revert(player, { outcome: outcome, points: NTE.Scoring.pointsFor(outcome, false) });
+    state.judged[index] = null;
     state.lastResult = null;
     state.phase = 'turn';
     save();
-    return true;
+    return index;
   }
 
-  /** Move on after the result popup. Returns 'next' | 'finished' | null. */
+  /** Move on after the turn summary. Returns 'next' | 'finished' | null. */
   function next() {
     if (!state || state.status !== 'playing' || state.phase !== 'result') return null;
     state.lastResult = null;
-    state.hintUsedThisTurn = false;
+    state.judged = blankJudged();
+    state.order = [];
     state.phase = 'turn';
     if (NTE.Turns.isLastTurn(state)) {
       state.status = 'finished';
@@ -193,7 +208,7 @@
   NTE.Game = {
     create: create, restartSame: restartSame, load: load, clear: clear, get: get,
     currentQuestion: currentQuestion, soundSources: soundSources,
-    useHint: useHint, submit: submit, undo: undo, next: next,
+    judge: judge, undo: undo, next: next,
     buildDeck: buildDeck
   };
 })(typeof window !== 'undefined' ? window : globalThis);

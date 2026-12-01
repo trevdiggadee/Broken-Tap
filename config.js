@@ -18,7 +18,10 @@
     // ---------- ANSWER TIME (host-judged) ----------
     // The host taps ANSWER: sounds stop and the player speaks their guess out loud. The host then taps
     // CORRECT ANSWER or WRONG — the game never scores anything by itself.
-    ANSWER_SECONDS: 15,             // length of the speaking window (0 = no countdown, just "speak now")
+    ANSWER_SECONDS: 10,             // seconds the player gets to answer after each sound (0 = no countdown)
+    ANSWER_TICK: true,              // tick every second of the answer countdown (faster in the last 3 seconds)
+    EFFECT_SOUNDS: true,            // jingle when the host taps correct / incorrect
+    RESULT_DELAY_MS: 1100,          // pause before the turn summary pops up after the 3rd sound is judged
     ANSWER_ALERT: true,             // beep + vibrate when the time is up
 
     // >>> REPLACE PLACEHOLDER SOUNDS HERE (or drop your own files over these names) <<<

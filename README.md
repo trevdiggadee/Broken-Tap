@@ -26,23 +26,24 @@ Works in current Safari (iOS), Chrome (Android/desktop), Firefox and Edge.
    the whole game re-skins instantly), enter at least two player names (add/remove with ＋ Add / ✕; with many
    players the list scrolls inside its box), choose 5 / 10 / 15 / 20 rounds or type a custom number (1–50) in the
    Custom box, then tap **START GAME**.
-2. **Gameplay** — the host holds the device; the players guess out loud. The screen shows whose turn it is,
-   the round, a scoreboard strip and a progress bar. Tap **SOUND 1 / 2 / 3** to hear each clip (5 seconds each;
-   tap again to restart it). Then:
-   - **ANSWER** (⏱) — stops all audio and starts the speaking countdown (default 15 s) so the player can say
-     their guess with no sound playing. When time is up the screen shows "TIME'S UP" (beep + vibration) —
-     **nothing is scored automatically**. Tap again to cancel, or tap a sound to keep listening.
-   - **CORRECT ANSWER** (big green button) — host judges the guess right: scores a point, shows the real answer.
-   - **WRONG** — asks "are you sure?", then records an incorrect answer / pass (0 points).
-   - **QUESTION** — shows a hint (counted per player). The popup also has a hidden *Host only: show answer*
-     button so the host can judge a guess.
-   - **MENU** — scoreboard, restart, quit, reset saved data.
-3. After each turn a result popup shows the answer. Tap **NEXT PLAYER** to continue (or **undo** if you mis-tapped).
+2. **Gameplay** — the host holds the device; the players guess out loud. Each turn the current player hears
+   **three sounds**. The screen shows whose turn it is, the round, a scoreboard strip and a progress bar.
+   For every sound there is one row:
+   - **SOUND 1 / 2 / 3** button — plays the clip (5 seconds). When it ends, a **countdown with ticking** starts
+     (default 10 s) so the player can say their answer with nothing playing. Tap another sound to skip ahead.
+   - **🔑 answer** — the correct answer, shown on the row for the host.
+   - **✖ / ✔** — the host taps ✖ (incorrect) or ✔ (correct) after hearing the guess; each plays its own
+     jingle. A ✔ is worth 1 point. They unlock once the sound has been played, and each sound can be judged once.
+   - Nothing is scored automatically — when time runs out you get a "TIME'S UP" buzz, and the host still decides.
+   - **☰ Menu** (top right, the only other button) — scoreboard, restart, quit, reset saved data.
+3. After the third sound is judged, a summary shows the three answers with ✔ / ✖ and the points earned. Tap
+   **NEXT PLAYER** to continue (or **undo** to take back the last verdict). Turns rotate through all players
+   each round.
 4. After the last round the **results screen** shows the winner (ties are handled), a ranked leaderboard
-   with score, correct/incorrect, accuracy and hints, plus **Play again** and **Main menu**.
+   with score, correct/incorrect and accuracy, plus **Play again** and **Main menu**.
 
-Nothing is scored automatically: every point needs the host to tap CORRECT ANSWER. Each player gets exactly one
-turn per round, in the order the names were entered. Every turn uses a different question.
+Each player gets exactly one turn (three sounds) per round, in the order the names were entered. Sounds are
+drawn from the era's list, never repeating inside a turn.
 
 Progress is saved in the browser (`localStorage`), so an accidental refresh puts you right back where you were.
 **Reset all saved data** is on the main menu and in the in-game menu.
@@ -62,13 +63,9 @@ sound-3.wav
 Using a different format (e.g. `.mp3`)? Add the files, then update the three names in
 `config.js` → `DEFAULT_SOUND_FILES`.
 
-**Per-question sounds (recommended once you have real content):** give a question its own three files in
-`questions.js`. Since everything is in one folder, a simple naming scheme keeps them organised:
-
-```js
-{ answer: 'Rotary phone', hint: 'You had to wait for it to spin back.',
-  sounds: ['silent-phone-1.mp3', 'silent-phone-2.mp3', 'silent-phone-3.mp3'] }
-```
+**Per-sound audio (recommended once you have real content):** give each sound entry its own file in
+`questions.js` (one file per entry — see the next section). Since everything is in one folder, a simple naming
+scheme keeps them organised, e.g. `silent-rotary-phone.mp3`.
 
 Notes
 - Playback is cut off at 5 seconds (`SOUND_DURATION_MS` in `config.js`), so longer files are trimmed.
@@ -76,23 +73,21 @@ Notes
   buttons never go silent. Turn that off with `USE_SYNTH_FALLBACK: false`.
 - `EXCLUSIVE_PLAYBACK: true` means starting one sound stops the others; set it to `false` to let them overlap.
 
-## Add or edit questions, answers and hints
+## Add or edit sounds and answers
 
 Open **`questions.js`**. There is one list per generation (`silent`, `boomers`, `genx`, `millennials`,
-`genz`, `alpha`). Add an entry to any list:
+`genz`, `alpha`). **Each entry is one sound and its answer.** Add an entry to any list:
 
 ```js
-{ answer: 'Dial-up modem', hint: 'Screeching before you could check email.' }
+{ answer: 'Dial-up modem', sound: 'dialup.mp3' }
 ```
 
-- `answer` — shown after each turn and in the host peek.
-- `hint` — shown by the QUESTION button.
-- `sounds` — optional three audio file names (see above); omit it to use the default files.
+- `answer` — shown to the host under the sound button and in the turn summary.
+- `sound` — optional audio file name; omit it to use the default `sound-1/2/3` file for that slot.
 
-Each list has 10 placeholders. A game needs `rounds × players` questions; if you have fewer, the list is
-reshuffled and reused, so add as many as you like.
-
-To rename a generation or change its label/emoji, edit `generations.js`.
+A turn plays three sounds, so every turn draws three different entries from the era's list (shuffled). Each
+list has 10 placeholders; if a game needs more sounds than you have, the list is reshuffled and reused, so add
+as many as you like.
 
 ## Change the rules
 
@@ -100,14 +95,14 @@ All in `config.js`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `POINTS_CORRECT` | `1` | Points for a correct answer |
-| `POINTS_INCORRECT` | `0` | Points for an incorrect answer / pass |
-| `HINT_PENALTY` | `0` | Points taken off a correct answer when a hint was used that turn |
+| `POINTS_CORRECT` | `1` | Points for each correct sound |
+| `POINTS_INCORRECT` | `0` | Points for each incorrect sound |
 | `MIN_PLAYERS` / `MAX_PLAYERS` | `2` / `8` | Player limits |
 | `ROUND_PRESETS`, `MIN_ROUNDS`, `MAX_ROUNDS` | `5,10,15,20`, `1`, `50` | Round choices |
-| `ANSWER_SECONDS` | `15` | Length of the speaking countdown (`0` = no countdown, just "speak now") |
+| `ANSWER_SECONDS` | `10` | Seconds the player gets to answer after each sound (`0` = no countdown) |
+| `ANSWER_TICK` | `true` | Tick every second of the countdown (faster at the end) |
+| `EFFECT_SOUNDS` | `true` | Jingles for correct / incorrect |
 | `ANSWER_ALERT` | `true` | Beep + vibrate when the answer time is up |
-| `ALLOW_HOST_ANSWER_PEEK` | `true` | Show the host-only answer button in the hint popup |
 
 ## Replace the artwork
 
@@ -124,12 +119,12 @@ base.css            layout & components — identical for every era
 themes.css          the six visual skins (colours, fonts, backgrounds, animation)
 config.js           rules, limits, sound settings, default sound file names
 generations.js      the six generations (names, years, emoji, theme, artwork)
-questions.js        answers, hints and optional per-question sounds   <- edit this
+questions.js        sounds & answers (one entry per sound)   <- edit this
 validation.js       player-name and round-count validation
 storage.js          safe localStorage wrapper
 scoring.js          points, accuracy, ranking and tie handling
 turns.js            turn order and round tracking
-game.js             game state, hint/submit/undo/next, save & restore
+game.js             game state, judge/undo/next, save & restore
 synth.js            Web Audio fallback voices (used only if a file can't play)
 sound.js            the three sound slots: play, 5-second limit, restart
 answer-timer.js     the host-judged "say it out loud" countdown (never auto-scores)

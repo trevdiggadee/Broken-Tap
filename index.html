@@ -65,14 +65,9 @@
 
     <!-- ===================== GAMEPLAY ===================== -->
     <section id="screen-game" class="screen screen-game" hidden>
-      <h1 class="game-title">NAME THAT ERA</h1>
-
-      <!-- host controls: answer time, hint, wrong, menu -->
-      <div class="toolbar">
-        <button type="button" id="btn-answer" class="tool-btn tool-answer"><span class="tool-ico" aria-hidden="true">⏱</span><span class="tool-lbl">Answer</span></button>
-        <button type="button" id="btn-hint" class="tool-btn"><span class="tool-ico" aria-hidden="true">❓</span><span class="tool-lbl">Question</span></button>
-        <button type="button" id="btn-pass" class="tool-btn tool-wrong" aria-label="Wrong answer or pass"><span class="tool-ico" aria-hidden="true">✖</span><span class="tool-lbl">Wrong</span></button>
-        <button type="button" id="btn-menu" class="tool-btn"><span class="tool-ico" aria-hidden="true">☰</span><span class="tool-lbl">Menu</span></button>
+      <div class="game-top">
+        <h1 class="game-title">NAME THAT ERA</h1>
+        <button type="button" id="btn-menu" class="menu-btn" aria-label="Menu"><span aria-hidden="true">☰</span></button>
       </div>
 
       <div class="turn-plate">
@@ -99,26 +94,48 @@
 
       <h3 class="listen-heading">LISTEN TO THE SOUNDS</h3>
 
-      <!-- exactly three sound buttons -->
+      <!-- three sounds: each row = play button (with host-only answer) + wrong / correct buttons -->
       <div id="sound-list" class="sound-list">
-        <button type="button" class="sound-btn" data-sound="0" aria-pressed="false">
-          <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="sound-text"><span class="sound-name">SOUND 1</span><span class="sound-state">TAP TO PLAY</span></span>
-          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
-        </button>
-        <button type="button" class="sound-btn" data-sound="1" aria-pressed="false">
-          <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="sound-text"><span class="sound-name">SOUND 2</span><span class="sound-state">TAP TO PLAY</span></span>
-          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
-        </button>
-        <button type="button" class="sound-btn" data-sound="2" aria-pressed="false">
-          <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="sound-text"><span class="sound-name">SOUND 3</span><span class="sound-state">TAP TO PLAY</span></span>
-          <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
-        </button>
+        <div class="sound-row" data-row="0">
+          <button type="button" class="sound-btn" data-sound="0" aria-pressed="false">
+            <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sound-text">
+              <span class="sound-name">SOUND 1</span>
+              <span class="sound-state">TAP TO PLAY</span>
+              <span class="sound-answer"></span>
+            </span>
+            <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+          </button>
+          <button type="button" class="judge judge-wrong" data-judge="incorrect" data-sound="0" aria-label="Sound 1: incorrect" disabled>✖</button>
+          <button type="button" class="judge judge-right" data-judge="correct" data-sound="0" aria-label="Sound 1: correct" disabled>✔</button>
+        </div>
+        <div class="sound-row" data-row="1">
+          <button type="button" class="sound-btn" data-sound="1" aria-pressed="false">
+            <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sound-text">
+              <span class="sound-name">SOUND 2</span>
+              <span class="sound-state">TAP TO PLAY</span>
+              <span class="sound-answer"></span>
+            </span>
+            <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+          </button>
+          <button type="button" class="judge judge-wrong" data-judge="incorrect" data-sound="1" aria-label="Sound 2: incorrect" disabled>✖</button>
+          <button type="button" class="judge judge-right" data-judge="correct" data-sound="1" aria-label="Sound 2: correct" disabled>✔</button>
+        </div>
+        <div class="sound-row" data-row="2">
+          <button type="button" class="sound-btn" data-sound="2" aria-pressed="false">
+            <span class="sound-ico" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="sound-text">
+              <span class="sound-name">SOUND 3</span>
+              <span class="sound-state">TAP TO PLAY</span>
+              <span class="sound-answer"></span>
+            </span>
+            <span class="sound-bar" aria-hidden="true"><span class="sound-bar-fill"></span></span>
+          </button>
+          <button type="button" class="judge judge-wrong" data-judge="incorrect" data-sound="2" aria-label="Sound 3: incorrect" disabled>✖</button>
+          <button type="button" class="judge judge-right" data-judge="correct" data-sound="2" aria-label="Sound 3: correct" disabled>✔</button>
+        </div>
       </div>
-
-      <button type="button" id="btn-correct" class="btn-correct">CORRECT ANSWER</button>
     </section>
 
     <!-- ===================== RESULTS ===================== -->
@@ -139,28 +156,14 @@
   </main>
 
   <!-- ===================== MODALS ===================== -->
-  <div id="modal-hint" class="modal" role="dialog" aria-modal="true" aria-labelledby="hint-title" data-dismiss="true" hidden>
-    <div class="modal-card">
-      <h2 id="hint-title" class="modal-title">💡 HINT</h2>
-      <p id="hint-text" class="hint-body"></p>
-      <p id="hint-meta" class="hint-text"></p>
-      <div id="peek-box" class="peek-box" hidden>
-        <button type="button" id="btn-peek" class="btn btn-secondary">👁 Host only: show answer</button>
-        <p id="peek-answer" class="peek-answer" hidden></p>
-      </div>
-      <button type="button" id="btn-hint-close" class="btn btn-primary" data-autofocus>GOT IT</button>
-    </div>
-  </div>
-
   <div id="modal-result" class="modal" role="dialog" aria-modal="true" aria-labelledby="result-badge" data-dismiss="false" hidden>
     <div id="result-card" class="modal-card result-card" data-outcome="correct">
       <p id="result-badge" class="result-badge"></p>
       <p id="result-points" class="result-points"></p>
-      <p class="result-label">THE ANSWER WAS</p>
-      <p id="result-answer" class="result-answer"></p>
+      <ul id="result-list" class="result-list"></ul>
       <p id="result-next" class="result-next"></p>
       <button type="button" id="btn-next" class="btn btn-primary" data-autofocus>NEXT PLAYER →</button>
-      <button type="button" id="btn-undo" class="btn-link">Oops — undo that</button>
+      <button type="button" id="btn-undo" class="btn-link">Oops — undo last answer</button>
     </div>
   </div>
 

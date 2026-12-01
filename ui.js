@@ -44,6 +44,7 @@
   function showScreen(name) {
     ['menu', 'game', 'results'].forEach(function (n) { $('#screen-' + n).hidden = n !== name; });
     document.body.setAttribute('data-screen', name);
+    seq = null;
     if (name !== 'game' && NTE.AnswerTimer) NTE.AnswerTimer.cancel();
     NTE.Sound.stopAll();
     g.scrollTo(0, 0);
@@ -383,8 +384,10 @@
     const gen = NTE.getGeneration(s.generationId);
     const player = Turns.currentPlayer(s);
 
-    NTE.Themes.apply(gen);
+    seq = null;
+    NTE.Sound.stopAll();
     NTE.AnswerTimer.cancel();
+    NTE.Themes.apply(gen);
     NTE.Themes.renderArt(gen, $('#era-draw'));
 
     $('#era-label').textContent = (gen.name + ' · ' + gen.years).toUpperCase();
@@ -396,51 +399,115 @@
     $('#score-label').textContent = 'SCORE ' + player.score;
 
     NTE.Sound.setSources(Game.soundSources());
-    $$('.sound-btn').forEach(function (b, i) { b.classList.remove('played'); paintSound(i, false); });
+    $$('.sound-row').forEach(function (row, i) { row.classList.remove('played'); paintSound(i, false); });
     renderBoard();
-
-    $('#btn-correct').disabled = s.phase !== 'turn';
-    $('#btn-hint').disabled = s.phase !== 'turn';
-    $('#btn-pass').disabled = s.phase !== 'turn';
-    $('#btn-answer').disabled = s.phase !== 'turn';
 
     if (s.phase === 'result') showResultModal(); else closeModal('modal-result');
   }
 
-  // ----- sounds -----
+  // ----- the three sound rows -----
   const soundTicks = {};
+  const rowOf = function (i) { return $('.sound-row[data-row="' + i + '"]'); };
+
+  /** Paint one row from the game state + play state: answer text, verdict, which buttons are enabled. */
   function paintSound(i, playing) {
-    const btn = $('.sound-btn[data-sound="' + i + '"]');
-    if (!btn) return;
-    const stateEl = $('.sound-state', btn);
+    const row = rowOf(i);
+    const s = Game.get();
+    if (!row || !s) return;
+    const btn = $('.sound-btn', row);
+    const stateEl = $('.sound-state', row);
+    const verdict = s.judged[i];
     clearInterval(soundTicks[i]);
-    btn.classList.remove('playing');
+    row.classList.remove('playing');
+    row.classList.toggle('judged', !!verdict);
+    row.classList.toggle('is-correct', verdict === 'correct');
+    row.classList.toggle('is-incorrect', verdict === 'incorrect');
+    row.classList.toggle('answering', !!seq && seq.index === i && seq.phase === 'answer');
+
+    const q = Game.currentQuestion();
+    $('.sound-answer', row).textContent = q ? '🔑 ' + q.items[i].answer : '';
+
     if (playing) {
-      void btn.offsetWidth;                       // reflow restarts the progress bar
-      btn.classList.add('playing', 'played');
+      void row.offsetWidth;                       // reflow restarts the progress bar
+      row.classList.add('playing', 'played');
       const end = Date.now() + CFG.SOUND_DURATION_MS;
-      const tick = function () {
-        stateEl.textContent = 'PLAYING · ' + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + 's';
-      };
+      const tick = function () { stateEl.textContent = 'PLAYING · ' + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + 's'; };
       tick();
       soundTicks[i] = setInterval(tick, 250);
+    } else if (verdict) {
+      stateEl.textContent = verdict === 'correct' ? 'CORRECT ✔' : 'INCORRECT ✖';
     } else {
-      stateEl.textContent = btn.classList.contains('played') ? 'PLAYED · TAP TO REPLAY' : 'TAP TO PLAY';
+      stateEl.textContent = row.classList.contains('played') ? 'TAP TO REPLAY' : 'TAP TO PLAY';
     }
-    btn.setAttribute('aria-pressed', String(playing));
+    btn.setAttribute('aria-pressed', String(!!playing));
+    btn.disabled = !!verdict || s.phase !== 'turn';
+    const canJudge = !verdict && s.phase === 'turn' && row.classList.contains('played');
+    $$('.judge', row).forEach(function (j) {
+      j.disabled = !canJudge;
+      j.classList.toggle('chosen', verdict === j.dataset.judge);
+    });
+  }
+
+  function paintAllRows() { $$('.sound-row').forEach(function (r, i) { paintSound(i, NTE.Sound.isPlaying(i)); }); }
+
+  // Sequence for one tapped sound:  play the 5-second clip  ->  answer countdown (ticking)  ->  host judges.
+  let seq = null;      // { index, phase: 'starting' | 'clip' | 'answer' }
+
+  function onSoundTap(i) {
+    const s = Game.get();
+    if (!s || s.phase !== 'turn' || s.judged[i] !== null) return;
+    NTE.AnswerTimer.cancel();                         // replaying / switching sounds ends any answer window
+    try { NTE.Synth.getContext(); } catch (e) {}      // unlock audio inside this tap so ticks and jingles can play later
+    seq = { index: i, phase: 'starting' };
+    NTE.Sound.play(i);
+    if (seq && seq.index === i && seq.phase === 'starting') {
+      seq.phase = 'clip';
+      if (!NTE.Sound.isPlaying(i)) beginAnswer(i);    // clip could not start at all: go straight to the countdown
+    }
+  }
+
+  function onSoundChange(i, playing) {
+    paintSound(i, playing);
+    if (!playing && seq && seq.index === i && seq.phase === 'clip' && !document.hidden && document.body.dataset.screen === 'game') {
+      beginAnswer(i);                                 // the clip finished by itself -> player's turn to answer
+    }
+  }
+
+  function beginAnswer(i) {
+    seq = { index: i, phase: 'answer' };
+    paintSound(i, false);
+    NTE.AnswerTimer.start({ isPaused: function () { return modalStack.length > 0; } });
   }
 
   function bindSoundButtons() {
     $$('.sound-btn').forEach(function (btn) {
-      btn.style.setProperty('--dur', CFG.SOUND_DURATION_MS + 'ms');
-      btn.addEventListener('click', function () {
-        const s = Game.get();
-        if (!s || s.phase !== 'turn') return;
-        if (NTE.AnswerTimer.isActive()) NTE.AnswerTimer.cancel();   // replaying a sound ends the answer window
-        NTE.Sound.play(parseInt(btn.dataset.sound, 10));
-      });
+      btn.addEventListener('click', function () { onSoundTap(parseInt(btn.dataset.sound, 10)); });
     });
-    NTE.Sound.onChange(paintSound);
+    $$('.judge').forEach(function (btn) {
+      btn.addEventListener('click', function () { onJudge(parseInt(btn.dataset.sound, 10), btn.dataset.judge); });
+    });
+    NTE.Sound.onChange(onSoundChange);
+  }
+
+  // ----- host verdict: tick / cross per sound -----
+  function onJudge(i, outcome) {
+    const r = Game.judge(i, outcome);
+    if (!r) return;
+    seq = null;                                       // clear first so stopping audio does not start a countdown
+    NTE.Sound.stopAll();
+    NTE.AnswerTimer.cancel();
+    if (CFG.EFFECT_SOUNDS) { try { if (outcome === 'correct') NTE.Synth.correct(); else NTE.Synth.wrong(); } catch (e) {} }
+    try { if (navigator.vibrate) navigator.vibrate(outcome === 'correct' ? 40 : [60, 40, 60]); } catch (e) {}
+    const s = Game.get();
+    paintAllRows();
+    $('#score-label').textContent = 'SCORE ' + Turns.currentPlayer(s).score;
+    renderBoard();
+    if (r.complete) {
+      setTimeout(function () {
+        const cur = Game.get();
+        if (cur && cur.phase === 'result' && !$('#modal-result').classList.contains('open') && $('#modal-result').hidden) showResultModal();
+      }, CFG.RESULT_DELAY_MS);
+    }
   }
 
   // ----- scoreboard strip + progress -----
@@ -459,114 +526,78 @@
       const pt = document.createElement('span'); pt.className = 'chip-pt'; pt.textContent = p.score;
       chip.append(av, nm, pt);
       board.appendChild(chip);
-      if (p.id === cur.id) chip.scrollIntoView && setTimeout(function () { try { chip.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {} }, 0);
+      if (p.id === cur.id) setTimeout(function () { try { chip.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {} }, 0);
     });
-    const total = Turns.totalTurns(s);
-    const done = s.turnIndex + (s.phase === 'result' ? 1 : 0);
+    const total = Turns.totalTurns(s) * CFG.SOUND_COUNT;
+    const done = s.turnIndex * CFG.SOUND_COUNT + s.judged.filter(function (j) { return j !== null; }).length;
     $('#progress-fill').style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
   }
 
-  // ----- answer time (host-judged) -----
+  // ----- answer countdown (shown over the era art + on the sound row) -----
+  let lastTickSecond = null;
   function paintAnswer(v) {
     const ov = $('#answer-overlay');
-    const btn = $('#btn-answer');
     if (!v) {
       ov.hidden = true; ov.classList.remove('low', 'ended');
-      btn.classList.remove('active');
-      $('.tool-lbl', btn).textContent = 'Answer';
+      lastTickSecond = null;
+      paintAllRows();
       return;
     }
     const s = Game.get();
     const name = s ? Turns.currentPlayer(s).name : '';
+    const idx = seq ? seq.index : 0;
     const wasHidden = ov.hidden;
     ov.hidden = false;
-    btn.classList.add('active');
-    $('.tool-lbl', btn).textContent = 'Cancel';
     const ended = v.phase === 'ended';
     ov.classList.toggle('ended', ended);
-    ov.classList.toggle('low', !ended && v.timed && v.seconds <= 5);
+    ov.classList.toggle('low', !ended && v.timed && v.seconds <= 3);
     $('#ao-title').textContent = ended ? "TIME'S UP!" : name + ', ANSWER NOW!';
-    $('#ao-sub').textContent = ended ? 'Host decides: Correct or Wrong' : 'Say it out loud · host judges';
+    $('#ao-sub').textContent = ended ? 'Host: tap ✔ or ✖ on sound ' + (idx + 1) : 'Sound ' + (idx + 1) + ' · say it out loud';
     $('#ao-count').textContent = v.timed ? (ended ? '0' : String(v.seconds)) : '🎤';
     $('#ao-fill').style.width = (v.fraction * 100) + '%';
+    const row = rowOf(idx);
+    if (row) {
+      row.classList.add('answering');
+      $('.sound-state', row).textContent = ended ? "TIME'S UP · JUDGE IT" : 'ANSWER · ' + (v.timed ? v.seconds + 's' : 'NOW');
+      // judging is allowed as soon as the clip has played, even while the countdown runs
+    }
+    if (wasHidden) { paintAnswer.alerted = false; lastTickSecond = null; }
+    if (!ended && v.timed && v.seconds !== lastTickSecond) {
+      lastTickSecond = v.seconds;
+      if (CFG.ANSWER_TICK) { try { NTE.Synth.tick(v.seconds <= 3); } catch (e) {} }
+    }
     if (ended && !paintAnswer.alerted) {
       paintAnswer.alerted = true;
       if (CFG.ANSWER_ALERT) {
-        try { NTE.Synth.beep(660, 180, 0); NTE.Synth.beep(440, 320, 220); } catch (e) {}
+        try { NTE.Synth.beep(660, 180, 0, 'square', 0.25); NTE.Synth.beep(440, 320, 220, 'square', 0.25); } catch (e) {}
         try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
       }
     }
-    if (wasHidden) paintAnswer.alerted = false;
   }
 
-  function onAnswer() {
-    const s = Game.get();
-    if (!s || s.phase !== 'turn') return;
-    if (NTE.AnswerTimer.isActive()) { NTE.AnswerTimer.cancel(); return; }
-    NTE.Sound.stopAll();
-    try { NTE.Synth.getContext(); } catch (e) {}      // unlock audio inside this tap so the alert can beep later
-    NTE.AnswerTimer.start({ isPaused: function () { return modalStack.length > 0; } });
-  }
-
-  // ----- hint -----
-  function openHint() {
-    const info = Game.useHint();
-    if (!info) return;
-    const player = Turns.currentPlayer(Game.get());
-    $('#hint-text').textContent = info.hint || 'No hint written for this one yet.';
-    $('#hint-meta').textContent = player.name + ' has used ' + info.hintsUsed + ' hint' + (info.hintsUsed === 1 ? '' : 's') + ' this game.';
-    const box = $('#peek-box');
-    box.hidden = !CFG.ALLOW_HOST_ANSWER_PEEK;
-    $('#peek-answer').hidden = true;
-    $('#peek-answer').textContent = info.answer;
-    $('#btn-peek').hidden = false;
-    openModal('modal-hint');
-  }
-
-  // ----- submit / pass / result -----
-  let submitting = false;      // UI-level guard against rapid double taps (game.js is also idempotent)
-
-  function submitTurn(outcome) {
-    if (submitting) return;
-    submitting = true;
-    const result = Game.submit(outcome);
-    NTE.Sound.stopAll();
-    NTE.AnswerTimer.cancel();
-    if (result) {
-      $('#btn-correct').disabled = true;
-      $('#btn-hint').disabled = true;
-      $('#btn-pass').disabled = true;
-      $('#btn-answer').disabled = true;
-      showResultModal();
-    }
-    setTimeout(function () { submitting = false; }, 350);
-  }
-
-  async function onPass() {
-    const s = Game.get();
-    if (!s || s.phase !== 'turn') return;
-    const player = Turns.currentPlayer(s);
-    const yes = await confirmDialog({
-      title: 'PASS / WRONG?',
-      message: 'Record NO points for ' + player.name + ' and move on to the next player?',
-      yes: 'YES, MARK INCORRECT',
-      no: 'CANCEL'
-    });
-    if (yes) { closeModal('modal-hint'); submitTurn('incorrect'); }
-  }
-
+  // ----- turn summary popup -----
   function showResultModal() {
     const s = Game.get();
     if (!s || !s.lastResult) return;
     const rec = s.lastResult;
     const player = s.players.find(function (p) { return p.id === rec.playerId; });
+    const q = s.questions[rec.turnIndex];
     const card = $('#result-card');
-    card.dataset.outcome = rec.outcome;
-    $('#result-badge').textContent = rec.outcome === 'correct' ? '✔ CORRECT!' : '✖ INCORRECT / PASSED';
+    card.dataset.outcome = rec.correct > 0 ? 'correct' : 'incorrect';
+    $('#result-badge').textContent = rec.correct + ' / ' + CFG.SOUND_COUNT + ' CORRECT';
     $('#result-points').textContent = rec.points > 0
       ? '+' + rec.points + (rec.points === 1 ? ' POINT' : ' POINTS') + ' FOR ' + player.name.toUpperCase()
       : 'NO POINTS FOR ' + player.name.toUpperCase();
-    $('#result-answer').textContent = Game.currentQuestion().answer;
+    const list = $('#result-list');
+    list.textContent = '';
+    s.judged.forEach(function (j, i) {
+      const li = document.createElement('li');
+      li.className = j === 'correct' ? 'ok' : 'bad';
+      const mark = document.createElement('span'); mark.className = 'rl-mark'; mark.textContent = j === 'correct' ? '✔' : '✖';
+      const txt = document.createElement('span'); txt.textContent = 'Sound ' + (i + 1) + ': ' + q.items[i].answer;
+      li.append(mark, txt);
+      list.appendChild(li);
+    });
     const nextP = Turns.nextPlayer(s);
     $('#result-next').textContent = nextP ? 'Next up: ' + nextP.name : 'That was the final turn!';
     $('#btn-next').textContent = nextP ? 'NEXT PLAYER →' : 'SEE RESULTS 🏆';
@@ -584,7 +615,7 @@
   }
 
   function onUndo() {
-    if (!Game.undo()) return;
+    if (Game.undo() === null) return;
     closeModal('modal-result');
     renderGame();
   }
@@ -668,7 +699,7 @@
       head.append(rank, name, score);
 
       const stats = document.createElement('div'); stats.className = 'lb-stats';
-      [['Correct', p.correct], ['Incorrect', p.incorrect], ['Accuracy', entry.accuracy + '%'], ['Hints', p.hints]].forEach(function (pair) {
+      [['Correct', p.correct], ['Incorrect', p.incorrect], ['Accuracy', entry.accuracy + '%']].forEach(function (pair) {
         const tile = document.createElement('div'); tile.className = 'lb-stat';
         const val = document.createElement('strong'); val.textContent = String(pair[1]);
         const lab = document.createElement('span'); lab.textContent = pair[0];
@@ -738,17 +769,8 @@
     });
 
     // gameplay
-    $('#btn-correct').addEventListener('click', function () { submitTurn('correct'); });
     NTE.AnswerTimer.onChange(paintAnswer);
-    $('#btn-answer').addEventListener('click', onAnswer);
-    $('#btn-hint').addEventListener('click', openHint);
-    $('#btn-pass').addEventListener('click', onPass);
     $('#btn-menu').addEventListener('click', openGameMenu);
-    $('#btn-hint-close').addEventListener('click', function () { closeModal('modal-hint'); });
-    $('#btn-peek').addEventListener('click', function () {
-      $('#peek-answer').hidden = false;
-      $('#btn-peek').hidden = true;
-    });
     $('#btn-next').addEventListener('click', onNext);
     $('#btn-undo').addEventListener('click', onUndo);
     $('#btn-menu-resume').addEventListener('click', function () { closeModal('modal-menu'); });

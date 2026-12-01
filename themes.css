@@ -103,7 +103,7 @@ body[data-theme="genx"] #bg-layer::after {
   transform: perspective(300px) rotateX(60deg); transform-origin: bottom; animation: gridmove 1.4s linear infinite;
 }
 body[data-theme="genx"] .logo, body[data-theme="genx"] .game-title { animation: neon 3.2s ease-in-out infinite; }
-body[data-theme="genx"] .sound-btn.playing { box-shadow: 0 0 26px #19f3ff; }
+body[data-theme="genx"] .sound-row.playing .sound-btn { box-shadow: 0 0 26px #19f3ff; }
 body[data-theme="genx"] .listen-heading, body[data-theme="genx"] .tagline { text-shadow: 0 0 6px #0a0220, 0 0 14px #0a0220; }
 @keyframes gridmove { to { background-position: 0 36px, 0 0; } }
 @keyframes neon { 0%, 100% { opacity: 1; } 50% { opacity: .82; } 52% { opacity: 1; } 54% { opacity: .7; } 56% { opacity: 1; } }
@@ -203,7 +203,7 @@ body[data-theme="alpha"] #bg-layer {
 }
 body[data-theme="alpha"] .logo, body[data-theme="alpha"] .game-title { animation: bob 2.6s ease-in-out infinite; }
 body[data-theme="alpha"] .step, body[data-theme="alpha"] .stat { border: 3px solid #2b1055; }
-body[data-theme="alpha"] .sound-btn:not(.playing):hover { transform: rotate(-.6deg); }
+body[data-theme="alpha"] .sound-row:not(.playing) .sound-btn:hover { transform: rotate(-.6deg); }
 @keyframes confettidots { to { background-position: 90px 90px, 135px 135px, 110px 152px; } }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
 
