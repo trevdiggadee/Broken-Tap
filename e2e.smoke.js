@@ -25,7 +25,7 @@ function ok(cond, msg) { if (!cond) throw new Error('FAIL: ' + msg); checks++; }
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/ERR_TUNNEL|ERR_NAME_NOT_RESOLVED|ERR_INTERNET|ERR_CONNECTION/.test(m.text())) errors.push(m.text()); });
 
   /** Play and judge all three sounds of the current turn; waits for the turn summary. */
   async function judgeTurn(verdicts) {

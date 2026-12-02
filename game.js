@@ -36,7 +36,7 @@
 
   function normaliseItem(q) {
     const str = function (v) { return (typeof v === 'string' && v) ? v : null; };
-    return { answer: String(q.answer), hint: String(q.hint || ''), sound: str(q.sound), quote: str(q.quote), image: str(q.image) };
+    return { answer: String(q.answer), hint: String(q.hint || ''), sound: str(q.sound), start: Math.max(0, Number(q.start) || 0), quote: str(q.quote), image: str(q.image) };
   }
 
   /**
@@ -65,7 +65,7 @@
         item.src = cand;
         items.push(item);
       }
-      deck.push({ items: items.map(function (it) { return { answer: it.answer, hint: it.hint, sound: it.sound, quote: it.quote, image: it.image }; }) });
+      deck.push({ items: items.map(function (it) { return { answer: it.answer, hint: it.hint, sound: it.sound, start: it.start, quote: it.quote, image: it.image }; }) });
     }
     return deck;
   }
@@ -149,6 +149,11 @@
   function currentQuestion() { return state ? state.questions[state.turnIndex] : null; }
 
   /** The audio source for each of the three sounds this turn (own file or the default sound-1/2/3). */
+  function soundStarts() {
+    const q = currentQuestion();
+    return CFG.DEFAULT_SOUND_FILES.map(function (def, i) { return (q && q.items[i] && q.items[i].sound && q.items[i].start) || 0; });
+  }
+
   function soundSources() {
     const q = currentQuestion();
     return CFG.DEFAULT_SOUND_FILES.map(function (def, i) { return (q && q.items[i] && q.items[i].sound) || def; });
@@ -215,7 +220,7 @@
 
   NTE.Game = {
     create: create, restartSame: restartSame, load: load, clear: clear, get: get,
-    currentQuestion: currentQuestion, soundSources: soundSources,
+    currentQuestion: currentQuestion, soundSources: soundSources, soundStarts: soundStarts,
     judge: judge, undo: undo, next: next,
     buildDeck: buildDeck, validCategory: validCategory
   };

@@ -64,7 +64,7 @@ const deck = NTE.Game.buildDeck('genx', 12);
 eq(deck.length, 12, 'one prepared turn per turn');
 ok(deck.every((q) => q.items.length === 3), 'three sounds per turn');
 ok(deck.every((q) => new Set(q.items.map((i) => i.answer)).size === 3), 'no repeated sound inside one turn');
-eq(new Set(deck.slice(0, 3).flatMap((q) => q.items.map((i) => i.answer)).concat(deck[3].items[0].answer)).size >= 9, true, 'first pass draws from the whole list');
+eq(new Set(deck.slice(0, 3).flatMap((q) => q.items.map((i) => i.answer)).concat(deck[3].items[0].answer)).size >= Math.min(9, NTE.QUESTIONS.genx.length), true, 'first pass draws from the whole list');
 
 // ---- categories ----
 for (const cat of ['sounds', 'quotes', 'images']) {
@@ -130,7 +130,8 @@ ok(!('nameThatEra.game.v1' in store), 'corrupt save removed');
 
 // ---- mid-turn restore, undo, sound sources ----
 NTE.Game.create({ generationId: 'genz', players: ['X', 'Y'], rounds: 1 });
-eq(NTE.Game.soundSources(), ['sound-1.wav', 'sound-2.wav', 'sound-3.wav'], 'default sound files');
+ok(NTE.Game.soundSources().length === 3 && NTE.Game.soundSources().every((s) => typeof s === 'string' && s), 'three sound sources (archive links or default files)');
+ok(NTE.Game.soundStarts().length === 3, 'three clip start offsets');
 NTE.Game.judge(1, 'correct');
 const midSave = JSON.stringify(NTE.Game.get());
 NTE.Game.clear(); store['nameThatEra.game.v1'] = midSave;

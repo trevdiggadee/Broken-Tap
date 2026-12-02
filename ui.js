@@ -424,7 +424,7 @@
     const cat = catOf(s.category);
     $('#screen-game').dataset.cat = cat.id;
     $('#listen-heading').textContent = cat.heading;
-    NTE.Sound.setSources(Game.soundSources());
+    NTE.Sound.setSources(Game.soundSources(), Game.soundStarts());
     $$('.sound-row').forEach(function (row, i) {
       $('.sound-name', row).textContent = cat.unit + ' ' + (i + 1);
       $$('.judge', row).forEach(function (j) { j.setAttribute('aria-label', cat.unit + ' ' + (i + 1) + ': ' + (j.dataset.judge === 'correct' ? 'correct' : 'incorrect')); });

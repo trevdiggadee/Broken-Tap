@@ -17,7 +17,7 @@
   let listener = function () {};
 
   for (let i = 0; i < CFG.SOUND_COUNT; i++) {
-    slots.push({ index: i, src: null, audio: null, fileFailed: false, token: 0, playing: false, timer: null, safety: null, synth: null });
+    slots.push({ index: i, src: null, start: 0, audio: null, fileFailed: false, token: 0, playing: false, timer: null, safety: null, synth: null });
   }
 
   function emit(slot, playing) { try { listener(slot.index, playing); } catch (e) { /* UI errors must not break audio */ } }
@@ -61,7 +61,8 @@
     armTimer(slot, token);
   }
 
-  function attachAudio(slot, src) {
+  function attachAudio(slot, src, start) {
+    slot.start = Math.max(0, Number(start) || 0);
     if (slot.audio && slot.src === src) return;
     if (slot.audio) {
       const old = slot.audio;
@@ -81,6 +82,7 @@
       slot.fileFailed = true;
       if (slot.playing && !slot.synth) startSynth(slot, slot.token);
     });
+    a.addEventListener('loadedmetadata', function () { if (slot.audio === a && !slot.playing && slot.start) { try { a.currentTime = slot.start; } catch (e) { /* ignore */ } } });
     a.src = src;
     slot.audio = a;
   }
@@ -88,10 +90,10 @@
   // ---------- public API ----------
 
   /** Point the three slots at new audio sources (array of 3 URLs). Stops anything playing. */
-  function setSources(sources) {
+  function setSources(sources, starts) {
     slots.forEach(function (slot) {
       stop(slot.index);
-      attachAudio(slot, (sources && sources[slot.index]) || CFG.DEFAULT_SOUND_FILES[slot.index]);
+      attachAudio(slot, (sources && sources[slot.index]) || CFG.DEFAULT_SOUND_FILES[slot.index], starts && starts[slot.index]);
     });
   }
 
@@ -117,7 +119,7 @@
     slot.safety = setTimeout(function () { finish(slot, token); }, CFG.SOUND_DURATION_MS + 3000);
 
     if (slot.audio && !slot.fileFailed && !slot.audio.error) {
-      try { slot.audio.currentTime = 0; } catch (e) { /* not seekable yet */ }
+      try { slot.audio.currentTime = slot.start || 0; } catch (e) { /* not seekable yet */ }
       const p = slot.audio.play();
       if (p && typeof p.catch === 'function') {
         p.catch(function () { startSynth(slot, token); });

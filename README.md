@@ -94,6 +94,13 @@ A turn plays three sounds, so every turn draws three different entries from the 
 list has 10 placeholders; if a game needs more sounds than you have, the list is reshuffled and reused, so add
 as many as you like.
 
+### Archive sounds
+
+`questions.js` now ships with 55 real archival recordings (NASA, Internet Archive, BBC/CBS broadcasts, etc.) that stream from their
+web links, so the device needs an internet connection; if a link fails, the old placeholder tone plays instead. Use `start: seconds`
+to choose where the 5-second clip begins. Details, licences and sources are in `sounds-master-database.json` and the CSVs.
+Many music/broadcast items are still copyrighted: fine for private play, check before publishing.
+
 ### Quotes and images
 
 - **`quotes.js`** — `{ quote: 'I\'ll be back.', answer: 'The Terminator (1984)' }`. The quote is shown to the player;
