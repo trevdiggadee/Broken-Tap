@@ -569,3 +569,5 @@ body[data-screen="game"] #app { height: 100vh; height: 100dvh; min-height: 0; ov
   .gen-name { font-size: .95rem; }
   .gen-years { font-size: .74rem; }
 }
+
+.cv-missing { margin-top: 8px; font-size: 12px; color: #ffb3b3; text-align: center; }

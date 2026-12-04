@@ -542,7 +542,17 @@
       body.appendChild(q);
     } else {
       const img = document.createElement('img'); img.className = 'cv-img'; img.alt = 'Image ' + (i + 1) + ' to guess';
-      img.src = imageSrc(item, NTE.getGeneration(s.generationId), i);
+      const gen = NTE.getGeneration(s.generationId);
+      let failed = false;
+      img.addEventListener('error', function () {          // file missing: show the placeholder + which file it was
+        if (failed) return;
+        failed = true;
+        img.src = imageSrc({}, gen, i);
+        const note = document.createElement('div'); note.className = 'cv-missing';
+        note.textContent = 'Picture file not found: ' + item.image + ' (put it in the same folder as index.html)';
+        body.appendChild(note);
+      });
+      img.src = imageSrc(item, gen, i);
       body.appendChild(img);
     }
     const card = $('.cv-card');
